@@ -74,14 +74,14 @@
 
 ## Phase 7 — Recommendation and itinerary generation
 
-- [ ] Define planner input schema.
-- [ ] Build candidate filters.
-- [ ] Implement explainable ranking.
-- [ ] Add opening-hour and travel-buffer constraints.
-- [ ] Return warnings for missing information.
-- [ ] Add trip/day/activity persistence.
-- [ ] Preserve locked and user-edited activities.
-- [ ] Add concurrency/version checks.
+- [x] Define planner input schema.
+- [x] Build candidate filters.
+- [x] Implement explainable ranking.
+- [x] Add opening-hour and travel-buffer constraints.
+- [x] Return warnings for missing information.
+- [x] Add trip/day/activity persistence.
+- [x] Preserve locked and user-edited activities.
+- [x] Add concurrency/version checks.
 
 ## Phase 8 — Planner editor and budget
 

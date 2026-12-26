@@ -282,3 +282,122 @@ export interface RouteEstimateDto {
   retrievedAt: string | null;
   warning: string | null;
 }
+
+export const TRIP_PACES = ['relaxed', 'balanced', 'packed'] as const;
+export type TripPace = (typeof TRIP_PACES)[number];
+
+export const TRIP_STATUSES = ['draft', 'planned', 'completed', 'archived'] as const;
+export type TripStatus = (typeof TRIP_STATUSES)[number];
+
+export const TRIP_VISIBILITIES = ['private', 'shared_link', 'public'] as const;
+export type TripVisibility = (typeof TRIP_VISIBILITIES)[number];
+
+export const TRIP_PERMISSIONS = ['view', 'edit'] as const;
+export type TripPermission = (typeof TRIP_PERMISSIONS)[number];
+
+export interface RecommendationWarningDto {
+  code:
+    | 'MISSING_HOURS'
+    | 'MISSING_COST'
+    | 'STALE_DATA'
+    | 'UNCONFIRMED_TRAVEL_TIME'
+    | 'MISSING_COORDINATES'
+    | 'INSUFFICIENT_CANDIDATES'
+    | 'SCHEDULE_OVERLAP'
+    | 'OUTSIDE_OPENING_HOURS'
+    | 'BUDGET_NOT_COMPARABLE'
+    | 'PROTECTED_ACTIVITIES_PRESERVED';
+  message: string;
+  placeId?: string;
+  dayNumber?: number;
+}
+
+export interface RecommendationCandidateDto {
+  placeId: string;
+  slug: string;
+  name: string;
+  areaId: string;
+  areaName: string;
+  verificationStatus: VerificationStatus;
+  lastVerifiedAt: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  estimatedCost: string | null;
+  currency: Currency | null;
+  score: number;
+  reasons: string[];
+  warnings: RecommendationWarningDto[];
+}
+
+export interface RecommendationResponseDto {
+  candidates: RecommendationCandidateDto[];
+  warnings: RecommendationWarningDto[];
+  rankingFactors: string[];
+}
+
+export interface TripActivityDto {
+  id: string;
+  dayId: string;
+  placeId: string | null;
+  titleSnapshot: string;
+  sortOrder: number;
+  startAt: string | null;
+  endAt: string | null;
+  durationMinutes: number | null;
+  notes: string | null;
+  isLocked: boolean;
+  isUserEdited: boolean;
+  estimatedCost: string | null;
+  currency: Currency | null;
+  version: number;
+}
+
+export interface TripDayDto {
+  id: string;
+  tripId: string;
+  dayNumber: number;
+  date: string | null;
+  notes: string | null;
+  activities: TripActivityDto[];
+}
+
+export interface TripSummaryDto {
+  id: string;
+  ownerId: string;
+  title: string;
+  startDate: string | null;
+  timezone: string;
+  status: TripStatus;
+  visibility: TripVisibility;
+  version: number;
+  dayCount: number;
+  permission: TripPermission;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TripDetailDto extends TripSummaryDto {
+  destinations: Array<{
+    areaId: string;
+    sortOrder: number;
+    area: AdministrativeAreaSummaryDto;
+  }>;
+  days: TripDayDto[];
+  warnings: RecommendationWarningDto[];
+}
+
+export interface TripRecalculateResultDto {
+  trip: TripDetailDto;
+  warnings: RecommendationWarningDto[];
+  totalsByCurrency: Array<{
+    currency: Currency;
+    estimatedTotal: string;
+  }>;
+  unpricedActivityCount: number;
+  routeEstimates: Array<{
+    dayNumber: number;
+    fromActivityId: string;
+    toActivityId: string;
+    estimate: RouteEstimateDto;
+  }>;
+}

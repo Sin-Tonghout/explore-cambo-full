@@ -5,6 +5,9 @@ import {
   PLACE_STATUSES,
   ROUTE_MODES,
   SUPPORTED_LOCALES,
+  TRIP_PACES,
+  TRIP_STATUSES,
+  TRIP_VISIBILITIES,
   USER_ROLES,
   VERIFICATION_STATUSES,
 } from '@explore-cambo/contracts';
@@ -16,6 +19,9 @@ export const areaTypeSchema = z.enum(AREA_TYPES);
 export const userRoleSchema = z.enum(USER_ROLES);
 export const placeStatusSchema = z.enum(PLACE_STATUSES);
 export const routeModeSchema = z.enum(ROUTE_MODES);
+export const tripPaceSchema = z.enum(TRIP_PACES);
+export const tripStatusSchema = z.enum(TRIP_STATUSES);
+export const tripVisibilitySchema = z.enum(TRIP_VISIBILITIES);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -363,3 +369,166 @@ export type CreateInterestRequestInput = z.infer<typeof createInterestRequestSch
 export type CreateSourceRequestInput = z.infer<typeof createSourceRequestSchema>;
 export type CreateVerificationRequestInput = z.infer<typeof createVerificationRequestSchema>;
 export type RouteEstimateRequestInput = z.infer<typeof routeEstimateRequestSchema>;
+
+const isoDateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format');
+
+export const recommendationRequestSchema = z
+  .object({
+    areaIds: z.array(uuidSchema).min(1, 'Select at least one destination area').max(10),
+    includeDescendants: z.boolean().default(true),
+    durationDays: z.number().int().min(1).max(30).default(3),
+    startDate: isoDateOnlySchema.optional(),
+    travelerCount: z.number().int().min(1).max(50).default(1),
+    budget: z
+      .object({
+        amount: z.number().finite().positive().max(1_000_000_000),
+        currency: currencySchema,
+        scope: z.enum(['total', 'per_person']).default('total'),
+      })
+      .strict()
+      .optional(),
+    interestSlugs: z.array(slugSchema).max(20).default([]),
+    pace: tripPaceSchema.default('balanced'),
+    transportMode: routeModeSchema.default('unknown'),
+    startingPoint: coordinatesSchema.optional(),
+    locale: localeSchema.default('en'),
+    limit: z.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+
+export const generateTripRequestSchema = recommendationRequestSchema
+  .extend({
+    title: z.string().trim().min(2).max(180).optional(),
+    timezone: z.string().trim().min(1).max(64).default('Asia/Phnom_Penh'),
+  })
+  .strict();
+
+export const createTripRequestSchema = z
+  .object({
+    title: z.string().trim().min(2).max(180),
+    startDate: isoDateOnlySchema.nullable().optional(),
+    timezone: z.string().trim().min(1).max(64).default('Asia/Phnom_Penh'),
+    durationDays: z.number().int().min(1).max(30).default(1),
+    destinationAreaIds: z.array(uuidSchema).max(10).default([]),
+    visibility: tripVisibilitySchema.default('private'),
+  })
+  .strict();
+
+export const updateTripRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    title: z.string().trim().min(2).max(180).optional(),
+    startDate: isoDateOnlySchema.nullable().optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
+    status: tripStatusSchema.optional(),
+    visibility: tripVisibilitySchema.optional(),
+  })
+  .strict();
+
+export const addTripDayRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    date: isoDateOnlySchema.nullable().optional(),
+    notes: z.string().trim().max(5000).nullable().optional(),
+  })
+  .strict();
+
+export const createTripActivityRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    dayId: uuidSchema,
+    placeId: uuidSchema.nullable().optional(),
+    titleSnapshot: z.string().trim().min(1).max(200),
+    sortOrder: z.number().int().min(0).optional(),
+    startAt: z.string().datetime().nullable().optional(),
+    endAt: z.string().datetime().nullable().optional(),
+    durationMinutes: z.number().int().min(5).max(1440).nullable().optional(),
+    notes: z.string().trim().max(5000).nullable().optional(),
+    isLocked: z.boolean().default(false),
+    estimatedCost: z.number().finite().nonnegative().max(999_999_999.99).nullable().optional(),
+    currency: currencySchema.nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      (data.estimatedCost === undefined || data.estimatedCost === null) ===
+      (data.currency === undefined || data.currency === null),
+    { message: 'Provide both estimatedCost and currency, or omit both' },
+  )
+  .refine(
+    (data) =>
+      !data.startAt ||
+      !data.endAt ||
+      new Date(data.endAt).getTime() > new Date(data.startAt).getTime(),
+    { message: 'Activity endAt must be after startAt' },
+  );
+
+export const updateTripActivityRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    dayId: uuidSchema.optional(),
+    placeId: uuidSchema.nullable().optional(),
+    titleSnapshot: z.string().trim().min(1).max(200).optional(),
+    sortOrder: z.number().int().min(0).optional(),
+    startAt: z.string().datetime().nullable().optional(),
+    endAt: z.string().datetime().nullable().optional(),
+    durationMinutes: z.number().int().min(5).max(1440).nullable().optional(),
+    notes: z.string().trim().max(5000).nullable().optional(),
+    isLocked: z.boolean().optional(),
+    estimatedCost: z.number().finite().nonnegative().max(999_999_999.99).nullable().optional(),
+    currency: currencySchema.nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (data) => {
+      const hasCost = data.estimatedCost !== undefined;
+      const hasCur = data.currency !== undefined;
+      if (hasCost !== hasCur) return false;
+      if (hasCost && hasCur && (data.estimatedCost === null) !== (data.currency === null)) {
+        return false;
+      }
+      return true;
+    },
+    { message: 'Provide both estimatedCost and currency together (or both null)' },
+  );
+
+export const deleteTripActivityQuerySchema = z.object({
+  expectedVersion: z.coerce.number().int().min(1),
+});
+
+export const reorderTripActivitiesRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    days: z
+      .array(
+        z
+          .object({
+            dayId: uuidSchema,
+            activityIds: z.array(uuidSchema),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict();
+
+export const regenerateTripDayRequestSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    interestSlugs: z.array(slugSchema).max(20).optional(),
+    pace: tripPaceSchema.default('balanced'),
+    transportMode: routeModeSchema.default('unknown'),
+    locale: localeSchema.default('en'),
+    overrideProtected: z.boolean().default(false),
+  })
+  .strict();
+
+export type RecommendationRequestInput = z.infer<typeof recommendationRequestSchema>;
+export type GenerateTripRequestInput = z.infer<typeof generateTripRequestSchema>;
+export type CreateTripRequestInput = z.infer<typeof createTripRequestSchema>;
+export type UpdateTripRequestInput = z.infer<typeof updateTripRequestSchema>;
+export type AddTripDayRequestInput = z.infer<typeof addTripDayRequestSchema>;
+export type CreateTripActivityRequestInput = z.infer<typeof createTripActivityRequestSchema>;
+export type UpdateTripActivityRequestInput = z.infer<typeof updateTripActivityRequestSchema>;
+export type ReorderTripActivitiesRequestInput = z.infer<typeof reorderTripActivitiesRequestSchema>;
+export type RegenerateTripDayRequestInput = z.infer<typeof regenerateTripDayRequestSchema>;
