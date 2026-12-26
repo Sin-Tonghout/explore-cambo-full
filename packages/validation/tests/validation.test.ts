@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   coordinatesSchema,
+  loginRequestSchema,
   moneyAmountSchema,
   officialCodeSchema,
   paginationQuerySchema,
+  registerRequestSchema,
+  updateProfileRequestSchema,
 } from '../src/index.js';
 
 describe('shared validation schemas', () => {
@@ -37,5 +40,48 @@ describe('shared validation schemas', () => {
     });
     expect(moneyAmountSchema.safeParse({ amount: 10, currency: 'EUR' }).success).toBe(false);
     expect(moneyAmountSchema.safeParse({ amount: -1, currency: 'USD' }).success).toBe(false);
+  });
+
+  it('normalizes email and username and rejects unknown fields on auth schemas', () => {
+    const parsed = registerRequestSchema.parse({
+      email: '  Traveler@Example.COM  ',
+      password: 'a-strong-password-123',
+      displayName: '  Sokha  ',
+      username: '  Sokha_KH ',
+    });
+    expect(parsed.email).toBe('traveler@example.com');
+    expect(parsed.username).toBe('sokha_kh');
+    expect(parsed.displayName).toBe('Sokha');
+
+    expect(
+      registerRequestSchema.safeParse({
+        email: 'a@example.com',
+        password: 'a-strong-password-123',
+        displayName: 'Sokha',
+        role: 'admin',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      registerRequestSchema.safeParse({
+        email: 'a@example.com',
+        password: 'short',
+        displayName: 'Sokha',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      loginRequestSchema.safeParse({
+        email: 'a@example.com',
+        password: 'any',
+        extra: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('requires at least one valid field on profile update', () => {
+    expect(updateProfileRequestSchema.safeParse({}).success).toBe(false);
+    expect(updateProfileRequestSchema.safeParse({ displayName: 'Dara' }).success).toBe(true);
+    expect(updateProfileRequestSchema.safeParse({ username: null }).success).toBe(true);
   });
 });

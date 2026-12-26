@@ -14,6 +14,8 @@ const prisma = env.DATABASE_URL ? createPrismaClient(env.DATABASE_URL) : undefin
 
 const app = createApp(env, {
   logger,
+  prisma,
+  csrfSecret: env.CSRF_SECRET,
   checkDatabase: prisma
     ? async () => {
         await prisma.$queryRaw`SELECT 1`;

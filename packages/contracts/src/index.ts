@@ -83,3 +83,17 @@ export interface HealthCheckResult {
     status: 'not_configured' | 'connected' | 'unreachable';
   };
 }
+
+export interface AuthUserDto {
+  id: string;
+  email: string;
+  username: string | null;
+  displayName: string;
+  roles: UserRole[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CsrfTokenDto {
+  csrfToken: string;
+}

@@ -35,12 +35,12 @@
 
 ## Phase 3 — Authentication and users
 
-- [ ] Registration and login.
-- [ ] Secure session lifecycle and logout.
-- [ ] Password recovery design.
-- [ ] User profile.
-- [ ] Role and permission middleware.
-- [ ] Rate limiting and security tests.
+- [x] Registration and login.
+- [x] Secure session lifecycle and logout.
+- [ ] Password recovery design. (Deferred — requires email provider selection and token-reset design.)
+- [x] User profile.
+- [x] Role and permission middleware.
+- [x] Rate limiting and security tests.
 
 ## Phase 4 — Geography and places
 

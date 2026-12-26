@@ -32,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/api/src/middleware/request-id.ts'],
+    files: ['apps/api/src/middleware/request-id.ts', 'apps/api/src/middleware/auth.ts'],
     rules: {
       '@typescript-eslint/no-namespace': 'off',
     },

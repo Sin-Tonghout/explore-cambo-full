@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-26  
-**Current phase:** Phase 2 — Database and domain foundation (complete except backup/restore drill); ready for **Phase 3 — Authentication and users**
+**Current phase:** Phase 3 — Authentication and users (complete except password recovery design); ready for **Phase 4 — Geography and places**
 
 ---
 
@@ -14,24 +14,31 @@
 - Verified local environment: Node `v24.21.0`, npm `11.19.0`, Corepack `0.36.0`, `pnpm@12.31.0`, Git `2.55.0.windows.5`, AMPPS MySQL `8.0.43`.
 - Accepted **ADR-001 through ADR-009** in [docs/DECISIONS.md](DECISIONS.md).
 - Created monorepo foundation (`packages/contracts`, `packages/validation`, `apps/api`, `apps/web`), ESLint flat config (`eslint.config.mjs`), Prettier config, `.gitignore`, `.env.example`, and `.github/workflows/ci.yml`.
-- **Completed last Phase 1 item:** Provisioned local `explore_cambo` + `explore_cambo_shadow` databases (`utf8mb4_unicode_ci`) and dedicated local `explore_cambo_dev` MySQL user on AMPPS `127.0.0.1:3306`; generated random local credentials into gitignored `.env` (never committed or echoed).
+- Provisioned local `explore_cambo` + `explore_cambo_shadow` databases (`utf8mb4_unicode_ci`) and dedicated `explore_cambo_dev` MySQL user; generated gitignored `.env`.
 
-### Phase 2 — Database and domain foundation
-- Installed Prisma ORM 7 LTS in `apps/api` per **ADR-007**:
-  - `@prisma/client@7.10.1`, `@prisma/adapter-mariadb@7.10.1`, `dotenv@18.0.10`, `prisma@7.10.1` (approved `@prisma/engines` and `prisma` build scripts in pnpm).
-- Added [apps/api/prisma.config.ts](../apps/api/prisma.config.ts) loading root `.env` + optional `apps/api/.env` and passing `shadowDatabaseUrl` when set.
-- Added [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma) covering all core domains from `docs/DATABASE.md`:
-  - Accounts & auth: `users`, `roles`, `user_roles`, `sessions` (unique `token_hash`).
-  - Provenance & geography: `sources`, `verification_records`, `geography_sources`, `administrative_areas` (string `official_code`, unique `(source_id, official_code)`, explicit `area_type`, self-reference hierarchy).
-  - Places & metadata: `places`, `place_translations`, `categories`, `place_categories`, `interests`, `place_interests`, `media`, `place_images`, `opening_hours`, `place_costs` (`DECIMAL(12, 2)`).
-  - Trips & budgets: `trips` (`version` for optimistic concurrency), `trip_members`, `trip_destinations`, `trip_days`, `trip_activities`, `trip_expenses` (`DECIMAL(12, 2)`), `trip_share_links` (`token_hash`), `exchange_rates` (`DECIMAL(18, 6)`).
-  - Community & ops: `favorites`, `reviews`, `stories`, `place_submissions`, `reports`, `moderation_logs`, `audit_logs`, `settings`.
-- Generated and reviewed [migration.sql](../apps/api/prisma/migrations/20261226142947_init/migration.sql): confirmed **0 `FLOAT`/`DOUBLE` columns**, all tables `utf8mb4 COLLATE utf8mb4_unicode_ci`, `DECIMAL` money/rates/coordinates, string `official_code`, and hashed token fields.
-- Applied migration `20261226142947_init` to AMPPS MySQL `explore_cambo` (**35 tables total** including `_prisma_migrations`).
-- Added idempotent [apps/api/prisma/seed.ts](../apps/api/prisma/seed.ts) seeding system roles (`traveler`, `moderator`, `admin`) — verified idempotent by running twice.
-- Added [apps/api/src/shared/prisma.ts](../apps/api/src/shared/prisma.ts) and wired live database health check into `GET /api/v1/health` (`200 ok / connected` when DB responds, `503 degraded / unreachable` when DB check fails).
-- Updated `.gitignore` and `eslint.config.mjs` to ignore generated `apps/api/src/generated/`.
-- Updated `apps/api/package.json` scripts (`build`, `typecheck`, `test` run `prisma generate` first; added `db:generate`, `db:validate`, `db:migrate`, `db:deploy`, `db:seed`).
+### Phase 2 — Database and domain foundation (committed as `460db01`)
+- Installed Prisma ORM 7 LTS (`7.10.1`) + `@prisma/adapter-mariadb@7.10.1` in `apps/api` (**ADR-007**).
+- Created [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma) (34 domain tables, `utf8mb4_unicode_ci`, `DECIMAL` money/rates/coordinates, string `official_code`, hashed session/share tokens, provenance tables).
+- Reviewed and applied initial migration `20261226142947_init` (**35 tables** including `_prisma_migrations`); idempotent role seed (`traveler`, `moderator`, `admin`) verified twice.
+- Wired live DB health probe into `GET /api/v1/health` (`200 ok / connected`).
+
+### Phase 3 — Authentication and users
+- Added `cookie-parser@1.4.7`, `express-rate-limit@8.7.6`, and `@types/cookie-parser@1.4.10` in `apps/api` (switched `express-rate-limit` to named export `rateLimit` to eliminate deprecation warning).
+- Extended shared packages:
+  - `packages/contracts`: `AuthUserDto`, `CsrfTokenDto`.
+  - `packages/validation`: `normalizedEmailSchema`, `normalizedUsernameSchema`, `passwordSchema` (12–128 chars), `displayNameSchema`, strict `registerRequestSchema`, `loginRequestSchema`, `updateProfileRequestSchema` + unit tests.
+- Implemented security helpers and middleware in `apps/api`:
+  - `src/modules/auth/password.ts`: Node built-in `crypto.scrypt` (`N=16384, r=8, p=1, keylen=64`) with per-user 16-byte random salt, `timingSafeEqual`, and dummy hash check for unknown emails.
+  - `src/modules/auth/session-token.ts`: opaque random tokens (`base64url`), SHA-256 `tokenHash` stored in DB (never raw tokens), 7-day expiry.
+  - `src/middleware/csrf.ts`: HMAC-SHA256 signed double-submit cookie (`ec_csrf`) + `x-csrf-token` header verification with `timingSafeEqual`.
+  - `src/middleware/rate-limit.ts`: `RATE_LIMITED` (`429`) JSON envelope limiters for auth & CSRF endpoints.
+  - `src/middleware/auth.ts`: `createRequireAuth(prisma)` (verifies non-revoked, unexpired session + active user + roles) and `requireRole(...roles)` (`401`/`403`).
+  - `src/shared/audit.ts`: safe DB audit log helper (`auth.registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.logout`, `user.profile_updated`).
+- Implemented modules and routes:
+  - `apps/api/src/modules/auth/` (`GET /api/v1/auth/csrf`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`) with **ADR-008** `HttpOnly`/`SameSite` cookies, session rotation on login/register, generic error messages, and transactional user + `traveler` role creation.
+  - `apps/api/src/modules/users/` (`GET /api/v1/users/me`, `PATCH /api/v1/users/me`) with strict field allowlist and CSRF protection.
+- Mounted auth/users routes in `apps/api/src/app.ts` and `apps/api/src/server.ts`.
+- Added unit tests (`apps/api/tests/security.test.ts`) and live MySQL integration tests (`apps/api/tests/auth.integration.test.ts`, gated on `RUN_DB_TESTS=1`).
 
 ---
 
@@ -39,38 +46,34 @@
 
 | Command | Result | Notes |
 |---|---|---|
-| `prisma validate` | PASS | `apps/api/prisma/schema.prisma` valid |
-| `prisma migrate deploy` | PASS | Applied `20261226142947_init` on `explore_cambo` |
-| `prisma db seed` (x2) | PASS | Idempotent; seeded `traveler`, `moderator`, `admin` |
-| `prisma migrate status` | PASS | `Database schema is up to date!` (35 tables verified via Prisma client) |
-| Live API `/api/v1/health` probe | PASS | `HTTP 200`, `status: "ok"`, `database.status: "connected"` |
-| `pnpm format` / `format:check` | PASS | All matched files formatted |
+| `pnpm format:check` | PASS | All matched files formatted |
 | `pnpm lint` | PASS | 0 errors, 0 warnings |
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
-| `pnpm test` | PASS | `packages/validation` (5/5) + `apps/api` (7/7) = 12/12 passed |
+| `pnpm test` (sandboxed) | PASS | `packages/validation` (7/7) + `apps/api` unit tests (12/12; 3 DB integration tests skipped without `RUN_DB_TESTS=1`) |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **15/15** API tests including full MySQL auth/CSRF/rotation/logout/rate-limit lifecycle |
 | `pnpm --filter @explore-cambo/api build` | PASS | Generated Prisma client + compiled `dist/` |
 
-*(Note: `pnpm --filter @explore-cambo/web build` was previously verified PASS with network access in Phase 1; web app source was unchanged in Phase 2.)*
+*(Final re-run after switching `express-rate-limit` to named export `rateLimit` passed 15/15 tests with zero deprecation warnings, plus `pnpm format:check`, `pnpm lint`, and `apps/api` build.)*
 
 ---
 
 ## Known limitations / open decisions
 
-1. **Backup/restore drill** for `explore_cambo` is still unchecked in Phase 2 (empty-DB migration itself succeeded).
-2. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated (newer major available).
-3. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosted fonts in Phase 5.
-4. **Prisma 8 upgrade prompt**: CLI notes `7.10.1 -> 8.0.1` is available, but **do not upgrade** while on AMPPS MySQL `8.0.43` (see **ADR-007**).
-5. **Minor doc drift** still to reconcile when drafting OpenAPI/API modules: Blueprint `GET /provinces/:id/districts` vs `docs/API.md` `GET /areas/:areaId/children`.
-6. **Local `.env`** exists on this machine only (gitignored). If cloning on a new machine, copy `.env.example` to `.env`, create `explore_cambo` + `explore_cambo_shadow` in MySQL, and run `pnpm --filter @explore-cambo/api db:deploy && pnpm --filter @explore-cambo/api db:seed`.
+1. **Password recovery design** is still unchecked in Phase 3 (depends on choosing an email provider and reset-token TTL/UX).
+2. **Backup/restore drill** for `explore_cambo` is still unchecked in Phase 2.
+3. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated (newer major available).
+4. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosted fonts in Phase 5.
+5. **Prisma 8 upgrade prompt**: do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**).
+6. **Doc drift**: Blueprint `GET /provinces/:id/districts` vs `docs/API.md` `GET /areas/:areaId/children` — standardize on `GET /areas/:areaId/children` (plus friendly `/provinces` alias if desired) during Phase 4.
 
 ---
 
 ## Exact next steps
 
-1. Start **Phase 3 — Authentication and users** (following **ADR-008** and `docs/SECURITY.md`):
-   - Choose and install password-hashing library (e.g., `argon2` or Node built-in `crypto.scrypt` — prefer `crypto.scrypt` with zero native build risk on Windows, or verify `argon2` compatibility).
-   - Add cookie parser, CSRF double-submit/token middleware, and rate limiting (`express-rate-limit`) for auth routes.
-   - Implement `apps/api/src/modules/auth/` (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/csrf`) with hashed session tokens in `sessions`, session rotation, and generic error messages to avoid account enumeration.
-   - Implement `apps/api/src/modules/users/` (`GET /api/v1/users/me`, `PATCH /api/v1/users/me`) and server-side RBAC middleware (`requireAuth`, `requireRole`).
-   - Add unit + integration tests against local MySQL (auth lifecycle, invalid creds, revoked sessions, CSRF enforcement, RBAC denial).
-2. After Phase 3, begin **Phase 4 — Geography and places** (official MEF 2025 Cambodia Geographical List import validator + API).
+1. Start **Phase 4 — Geography and places**:
+   - Confirm / acquire the official 2025 Cambodia Geographical List (MEF data portal: `https://data.mef.gov.kh/datasets/pd_68e370856a965e00074a5e7b`) — verify license, columns, leading zeroes, Khmer/English names, and area types.
+   - Build a repeatable geography import validator & CLI importer (`apps/api/src/modules/geography/`) that rejects duplicate codes and invalid parent-child relationships while preserving string `official_code`.
+   - Implement public geography API (`GET /api/v1/provinces`, `GET /api/v1/areas`, `GET /api/v1/areas/:areaId`, `GET /api/v1/areas/:areaId/children`).
+   - Implement places module (`places`, `place_translations`, `categories`, `interests`, `opening_hours`, `place_costs`, provenance `sources` + `verification_records`) + admin CRUD protected by `requireAuth` + `requireRole('admin', 'moderator')` and audit logging.
+   - Add unit + MySQL integration tests for leading zeroes, scoped filters, Khmer/English fallback, and RBAC denial.
+2. After Phase 4, start **Phase 5 — Bilingual discovery web** (`apps/web`).
