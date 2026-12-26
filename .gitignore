@@ -40,3 +40,6 @@ Thumbs.db
 # Local uploads / scratch
 uploads/
 tmp/
+
+# Generated Prisma client
+apps/api/src/generated/

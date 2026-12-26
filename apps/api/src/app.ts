@@ -4,11 +4,12 @@ import helmet from 'helmet';
 import type { AppEnv } from './config/env.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
-import { createHealthRouter } from './modules/health/health.routes.js';
+import { createHealthRouter, type DatabaseHealthCheck } from './modules/health/health.routes.js';
 import { createLogger, type Logger } from './shared/logger.js';
 
 export interface CreateAppOptions {
   logger?: Logger;
+  checkDatabase?: DatabaseHealthCheck;
 }
 
 export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express {
@@ -40,7 +41,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
     next();
   });
 
-  app.use('/api/v1/health', createHealthRouter(env));
+  app.use('/api/v1/health', createHealthRouter(env, options.checkDatabase));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

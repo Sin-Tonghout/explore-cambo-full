@@ -1,0 +1,735 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Locale {
+  en
+  km
+}
+
+enum Currency {
+  USD
+  KHR
+}
+
+enum AreaType {
+  capital
+  province
+  municipality
+  district
+  khan
+  commune
+  sangkat
+  village
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+}
+
+enum RoleCode {
+  traveler
+  moderator
+  admin
+}
+
+enum PlaceStatus {
+  draft
+  pending_review
+  verified
+  stale
+  rejected
+  archived
+}
+
+enum VerificationStatus {
+  verified
+  community_reported
+  estimated
+  unknown
+  stale
+}
+
+enum RightsStatus {
+  cleared
+  pending_review
+  restricted
+  withdrawn
+}
+
+enum TripStatus {
+  draft
+  planned
+  completed
+  archived
+}
+
+enum TripVisibility {
+  private
+  shared_link
+  public
+}
+
+enum TripPermission {
+  view
+  edit
+}
+
+enum ExpenseSplitType {
+  shared
+  per_person
+}
+
+enum ExpenseStatus {
+  estimated
+  actual
+}
+
+enum ModerationStatus {
+  pending
+  approved
+  rejected
+  flagged
+  removed
+}
+
+enum ReportStatus {
+  open
+  reviewing
+  resolved
+  dismissed
+}
+
+// ---------------------------------------------------------------------------
+// Accounts & Authorization
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(uuid()) @db.Char(36)
+  email        String     @unique @db.VarChar(254)
+  username     String?    @unique @db.VarChar(64)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  displayName  String     @map("display_name") @db.VarChar(120)
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  roles               UserRole[]           @relation("UserRoles")
+  assignedRoles       UserRole[]           @relation("RoleAssigner")
+  sessions            Session[]
+  createdPlaces       Place[]              @relation("PlaceCreator")
+  uploadedMedia       Media[]
+  verificationRecords VerificationRecord[]
+  ownedTrips          Trip[]               @relation("TripOwner")
+  tripMemberships     TripMember[]         @relation("TripMemberUser")
+  invitedTripMembers  TripMember[]         @relation("TripMemberInviter")
+  paidExpenses        TripExpense[]        @relation("ExpensePayer")
+  favorites           Favorite[]
+  reviews             Review[]
+  stories             Story[]
+  placeSubmissions    PlaceSubmission[]
+  reportsFiled        Report[]             @relation("ReportAuthor")
+  moderationActions   ModerationLog[]
+  auditLogs           AuditLog[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id        String     @id @default(uuid()) @db.Char(36)
+  code      RoleCode   @unique
+  label     String     @db.VarChar(64)
+  userRoles UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId       String   @map("user_id") @db.Char(36)
+  roleId       String   @map("role_id") @db.Char(36)
+  assignedById String?  @map("assigned_by") @db.Char(36)
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+
+  user       User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role       Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedBy User? @relation("RoleAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@index([assignedById])
+  @@map("user_roles")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  metadata  Json?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+// ---------------------------------------------------------------------------
+// Provenance & Geography
+// ---------------------------------------------------------------------------
+
+model Source {
+  id         String   @id @default(uuid()) @db.Char(36)
+  publisher  String   @db.VarChar(200)
+  title      String   @db.VarChar(255)
+  sourceUrl  String?  @map("source_url") @db.VarChar(1000)
+  sourceType String   @map("source_type") @db.VarChar(64)
+  accessedAt DateTime @map("accessed_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  openingHours        OpeningHour[]
+  placeCosts          PlaceCost[]
+  verificationRecords VerificationRecord[]
+
+  @@index([publisher])
+  @@map("sources")
+}
+
+model VerificationRecord {
+  id           String             @id @default(uuid()) @db.Char(36)
+  entityType   String             @map("entity_type") @db.VarChar(64)
+  entityId     String             @map("entity_id") @db.Char(36)
+  sourceId     String?            @map("source_id") @db.Char(36)
+  verifiedAt   DateTime?          @map("verified_at")
+  verifiedById String?            @map("verified_by") @db.Char(36)
+  status       VerificationStatus @default(unknown)
+  notes        String?            @db.Text
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  source     Source? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  verifiedBy User?   @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([sourceId])
+  @@index([verifiedById])
+  @@map("verification_records")
+}
+
+model GeographySource {
+  id            String    @id @default(uuid()) @db.Char(36)
+  versionLabel  String    @unique @map("version_label") @db.VarChar(100)
+  publisher     String    @db.VarChar(200)
+  title         String    @db.VarChar(255)
+  sourceUrl     String?   @map("source_url") @db.VarChar(1000)
+  license       String?   @db.VarChar(200)
+  publishedAt   DateTime? @map("published_at")
+  effectiveFrom DateTime? @map("effective_from")
+  importedAt    DateTime  @default(now()) @map("imported_at")
+
+  areas AdministrativeArea[]
+
+  @@map("geography_sources")
+}
+
+model AdministrativeArea {
+  id            String    @id @default(uuid()) @db.Char(36)
+  officialCode  String    @map("official_code") @db.VarChar(32)
+  nameEn        String    @map("name_en") @db.VarChar(200)
+  nameKm        String    @map("name_km") @db.VarChar(200)
+  areaType      AreaType  @map("area_type")
+  parentId      String?   @map("parent_id") @db.Char(36)
+  sourceId      String    @map("source_id") @db.Char(36)
+  effectiveFrom DateTime? @map("effective_from")
+  effectiveTo   DateTime? @map("effective_to")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  parent           AdministrativeArea?  @relation("AreaHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children         AdministrativeArea[] @relation("AreaHierarchy")
+  source           GeographySource      @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  places           Place[]
+  tripDestinations TripDestination[]
+
+  @@unique([sourceId, officialCode])
+  @@index([parentId])
+  @@index([areaType, isActive])
+  @@index([nameEn])
+  @@index([nameKm])
+  @@map("administrative_areas")
+}
+
+// ---------------------------------------------------------------------------
+// Places, Media & Metadata
+// ---------------------------------------------------------------------------
+
+model Place {
+  id          String      @id @default(uuid()) @db.Char(36)
+  slug        String      @unique @db.VarChar(180)
+  areaId      String      @map("area_id") @db.Char(36)
+  latitude    Decimal?    @db.Decimal(10, 7)
+  longitude   Decimal?    @db.Decimal(10, 7)
+  status      PlaceStatus @default(draft)
+  createdById String?     @map("created_by") @db.Char(36)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  area           AdministrativeArea @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  createdBy      User?              @relation("PlaceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  translations   PlaceTranslation[]
+  categories     PlaceCategory[]
+  interests      PlaceInterest[]
+  images         PlaceImage[]
+  openingHours   OpeningHour[]
+  costs          PlaceCost[]
+  tripActivities TripActivity[]
+  favorites      Favorite[]
+  reviews        Review[]
+  submissions    PlaceSubmission[]
+
+  @@index([areaId, status])
+  @@index([status, createdAt])
+  @@index([latitude, longitude])
+  @@index([createdById])
+  @@map("places")
+}
+
+model PlaceTranslation {
+  placeId            String  @map("place_id") @db.Char(36)
+  locale             Locale
+  name               String  @db.VarChar(200)
+  shortDescription   String? @map("short_description") @db.VarChar(500)
+  description        String? @db.Text
+  history            String? @db.Text
+  accessibilityNotes String? @map("accessibility_notes") @db.Text
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@id([placeId, locale])
+  @@index([name])
+  @@map("place_translations")
+}
+
+model Category {
+  id       String  @id @default(uuid()) @db.Char(36)
+  slug     String  @unique @db.VarChar(100)
+  nameEn   String  @map("name_en") @db.VarChar(120)
+  nameKm   String  @map("name_km") @db.VarChar(120)
+  parentId String? @map("parent_id") @db.Char(36)
+  isActive Boolean @default(true) @map("is_active")
+
+  parent   Category?       @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[]      @relation("CategoryTree")
+  places   PlaceCategory[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model PlaceCategory {
+  placeId    String @map("place_id") @db.Char(36)
+  categoryId String @map("category_id") @db.Char(36)
+
+  place    Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([placeId, categoryId])
+  @@index([categoryId])
+  @@map("place_categories")
+}
+
+model Interest {
+  id     String          @id @default(uuid()) @db.Char(36)
+  slug   String          @unique @db.VarChar(100)
+  nameEn String          @map("name_en") @db.VarChar(120)
+  nameKm String          @map("name_km") @db.VarChar(120)
+  places PlaceInterest[]
+
+  @@map("interests")
+}
+
+model PlaceInterest {
+  placeId    String @map("place_id") @db.Char(36)
+  interestId String @map("interest_id") @db.Char(36)
+
+  place    Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  interest Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([placeId, interestId])
+  @@index([interestId])
+  @@map("place_interests")
+}
+
+model Media {
+  id               String       @id @default(uuid()) @db.Char(36)
+  storageKey       String       @unique @map("storage_key") @db.VarChar(500)
+  originalFilename String       @map("original_filename") @db.VarChar(255)
+  mimeType         String       @map("mime_type") @db.VarChar(128)
+  sizeBytes        Int          @map("size_bytes")
+  creator          String?      @db.VarChar(200)
+  sourceUrl        String?      @map("source_url") @db.VarChar(1000)
+  license          String?      @db.VarChar(200)
+  attribution      String?      @db.Text
+  rightsStatus     RightsStatus @default(pending_review) @map("rights_status")
+  uploadedById     String?      @map("uploaded_by") @db.Char(36)
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  uploadedBy  User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  placeImages PlaceImage[]
+
+  @@index([rightsStatus])
+  @@index([uploadedById])
+  @@map("media")
+}
+
+model PlaceImage {
+  id           String       @id @default(uuid()) @db.Char(36)
+  placeId      String       @map("place_id") @db.Char(36)
+  mediaId      String       @map("media_id") @db.Char(36)
+  altEn        String?      @map("alt_en") @db.VarChar(300)
+  altKm        String?      @map("alt_km") @db.VarChar(300)
+  sortOrder    Int          @default(0) @map("sort_order")
+  rightsStatus RightsStatus @default(pending_review) @map("rights_status")
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([placeId, mediaId])
+  @@index([placeId, sortOrder])
+  @@index([mediaId])
+  @@map("place_images")
+}
+
+model OpeningHour {
+  id        String    @id @default(uuid()) @db.Char(36)
+  placeId   String    @map("place_id") @db.Char(36)
+  weekday   Int
+  opensAt   String?   @map("opens_at") @db.Char(5)
+  closesAt  String?   @map("closes_at") @db.Char(5)
+  isClosed  Boolean   @default(false) @map("is_closed")
+  validFrom DateTime? @map("valid_from")
+  validTo   DateTime? @map("valid_to")
+  sourceId  String?   @map("source_id") @db.Char(36)
+
+  place  Place   @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  source Source? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([placeId, weekday])
+  @@index([sourceId])
+  @@map("opening_hours")
+}
+
+model PlaceCost {
+  id         String   @id @default(uuid()) @db.Char(36)
+  placeId    String   @map("place_id") @db.Char(36)
+  costType   String   @map("cost_type") @db.VarChar(64)
+  amount     Decimal  @db.Decimal(12, 2)
+  currency   Currency
+  isEstimate Boolean  @default(true) @map("is_estimate")
+  notes      String?  @db.VarChar(500)
+  sourceId   String?  @map("source_id") @db.Char(36)
+
+  place  Place   @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  source Source? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([placeId, costType])
+  @@index([sourceId])
+  @@map("place_costs")
+}
+
+// ---------------------------------------------------------------------------
+// Trips & Budgets
+// ---------------------------------------------------------------------------
+
+model Trip {
+  id         String         @id @default(uuid()) @db.Char(36)
+  ownerId    String         @map("owner_id") @db.Char(36)
+  title      String         @db.VarChar(180)
+  startDate  DateTime?      @map("start_date") @db.Date
+  timezone   String         @default("Asia/Phnom_Penh") @db.VarChar(64)
+  status     TripStatus     @default(draft)
+  visibility TripVisibility @default(private)
+  version    Int            @default(1)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  owner        User              @relation("TripOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members      TripMember[]
+  destinations TripDestination[]
+  days         TripDay[]
+  expenses     TripExpense[]
+  shareLinks   TripShareLink[]
+
+  @@index([ownerId, updatedAt])
+  @@map("trips")
+}
+
+model TripMember {
+  tripId      String         @map("trip_id") @db.Char(36)
+  userId      String         @map("user_id") @db.Char(36)
+  permission  TripPermission @default(view)
+  invitedById String?        @map("invited_by") @db.Char(36)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  trip      Trip  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      User  @relation("TripMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("TripMemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@id([tripId, userId])
+  @@index([userId, tripId])
+  @@index([invitedById])
+  @@map("trip_members")
+}
+
+model TripDestination {
+  tripId    String @map("trip_id") @db.Char(36)
+  areaId    String @map("area_id") @db.Char(36)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  trip Trip               @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  area AdministrativeArea @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  @@id([tripId, areaId])
+  @@index([areaId])
+  @@map("trip_destinations")
+}
+
+model TripDay {
+  id        String    @id @default(uuid()) @db.Char(36)
+  tripId    String    @map("trip_id") @db.Char(36)
+  dayNumber Int       @map("day_number")
+  date      DateTime? @db.Date
+  notes     String?   @db.Text
+
+  trip       Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  activities TripActivity[]
+  expenses   TripExpense[]
+
+  @@unique([tripId, dayNumber])
+  @@map("trip_days")
+}
+
+model TripActivity {
+  id              String    @id @default(uuid()) @db.Char(36)
+  dayId           String    @map("day_id") @db.Char(36)
+  placeId         String?   @map("place_id") @db.Char(36)
+  titleSnapshot   String    @map("title_snapshot") @db.VarChar(200)
+  sortOrder       Int       @default(0) @map("sort_order")
+  startAt         DateTime? @map("start_at")
+  endAt           DateTime? @map("end_at")
+  durationMinutes Int?      @map("duration_minutes")
+  notes           String?   @db.Text
+  isLocked        Boolean   @default(false) @map("is_locked")
+  isUserEdited    Boolean   @default(false) @map("is_user_edited")
+  estimatedCost   Decimal?  @map("estimated_cost") @db.Decimal(12, 2)
+  currency        Currency?
+  version         Int       @default(1)
+
+  day      TripDay       @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  place    Place?        @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  expenses TripExpense[]
+
+  @@index([dayId, sortOrder])
+  @@index([placeId])
+  @@map("trip_activities")
+}
+
+model TripExpense {
+  id          String           @id @default(uuid()) @db.Char(36)
+  tripId      String           @map("trip_id") @db.Char(36)
+  dayId       String?          @map("day_id") @db.Char(36)
+  activityId  String?          @map("activity_id") @db.Char(36)
+  category    String           @db.VarChar(64)
+  description String           @db.VarChar(255)
+  amount      Decimal          @db.Decimal(12, 2)
+  currency    Currency
+  payerUserId String?          @map("payer_user_id") @db.Char(36)
+  splitType   ExpenseSplitType @default(shared) @map("split_type")
+  status      ExpenseStatus    @default(estimated)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  trip     Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  day      TripDay?      @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  activity TripActivity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  payer    User?         @relation("ExpensePayer", fields: [payerUserId], references: [id], onDelete: SetNull)
+
+  @@index([tripId])
+  @@index([dayId])
+  @@index([activityId])
+  @@index([payerUserId])
+  @@map("trip_expenses")
+}
+
+model TripShareLink {
+  id         String         @id @default(uuid()) @db.Char(36)
+  tripId     String         @map("trip_id") @db.Char(36)
+  tokenHash  String         @unique @map("token_hash") @db.VarChar(128)
+  permission TripPermission @default(view)
+  expiresAt  DateTime?      @map("expires_at")
+  revokedAt  DateTime?      @map("revoked_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("trip_share_links")
+}
+
+model ExchangeRate {
+  id            String   @id @default(uuid()) @db.Char(36)
+  baseCurrency  Currency @map("base_currency")
+  quoteCurrency Currency @map("quote_currency")
+  rate          Decimal  @db.Decimal(18, 6)
+  source        String   @db.VarChar(200)
+  effectiveDate DateTime @map("effective_date") @db.Date
+  retrievedAt   DateTime @default(now()) @map("retrieved_at")
+
+  @@index([baseCurrency, quoteCurrency, effectiveDate])
+  @@map("exchange_rates")
+}
+
+// ---------------------------------------------------------------------------
+// Community & Operations
+// ---------------------------------------------------------------------------
+
+model Favorite {
+  userId    String   @map("user_id") @db.Char(36)
+  placeId   String   @map("place_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, placeId])
+  @@index([placeId])
+  @@map("favorites")
+}
+
+model Review {
+  id        String           @id @default(uuid()) @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  placeId   String           @map("place_id") @db.Char(36)
+  rating    Int
+  body      String?          @db.Text
+  status    ModerationStatus @default(pending)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@index([placeId, status])
+  @@index([userId])
+  @@map("reviews")
+}
+
+model Story {
+  id        String           @id @default(uuid()) @db.Char(36)
+  authorId  String           @map("author_id") @db.Char(36)
+  locale    Locale
+  slug      String           @unique @db.VarChar(200)
+  title     String           @db.VarChar(200)
+  summary   String?          @db.VarChar(500)
+  body      String           @db.LongText
+  status    ModerationStatus @default(pending)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([authorId])
+  @@index([status, createdAt])
+  @@map("stories")
+}
+
+model PlaceSubmission {
+  id          String           @id @default(uuid()) @db.Char(36)
+  submitterId String           @map("submitter_id") @db.Char(36)
+  placeId     String?          @map("place_id") @db.Char(36)
+  payload     Json
+  status      ModerationStatus @default(pending)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  submitter User   @relation(fields: [submitterId], references: [id], onDelete: Cascade)
+  place     Place? @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([submitterId])
+  @@index([placeId])
+  @@map("place_submissions")
+}
+
+model Report {
+  id         String       @id @default(uuid()) @db.Char(36)
+  reporterId String?      @map("reporter_id") @db.Char(36)
+  entityType String       @map("entity_type") @db.VarChar(64)
+  entityId   String       @map("entity_id") @db.Char(36)
+  reason     String       @db.VarChar(120)
+  details    String?      @db.Text
+  status     ReportStatus @default(open)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  reporter User? @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@map("reports")
+}
+
+model ModerationLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  moderatorId String   @map("moderator_id") @db.Char(36)
+  entityType  String   @map("entity_type") @db.VarChar(64)
+  entityId    String   @map("entity_id") @db.Char(36)
+  action      String   @db.VarChar(64)
+  reason      String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  moderator User @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([moderatorId])
+  @@map("moderation_logs")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Char(36)
+  actorId    String?  @map("actor_id") @db.Char(36)
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.Char(36)
+  metadata   Json?
+  requestId  String?  @map("request_id") @db.VarChar(128)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id @db.VarChar(120)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

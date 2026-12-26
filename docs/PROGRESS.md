@@ -1,55 +1,37 @@
 # Explore Cambo — Progress & Handoff Log
 
-> **How to resume in a new chat:** Read `AGENTS.md`, `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
+> **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-26  
-**Current phase:** Phase 1 — Workspace foundation (code/CI checks complete; local `explore_cambo` MySQL DB + `.env` creation pending before Phase 2)
+**Current phase:** Phase 2 — Database and domain foundation (complete except backup/restore drill); ready for **Phase 3 — Authentication and users**
 
 ---
 
 ## Completed and verified
 
-### Skill frontmatter fix
-- Added required YAML frontmatter (`name`, `description`) to all 5 files under `.agents/skills/*/SKILL.md`.
-- Verified all 5 match the `---` / `name` / `description` / `---` format via PowerShell regex (re-verified after Prettier ran).
+### Phase 0 & Phase 1 (committed as `456d29c`)
+- Fixed YAML frontmatter (`name`, `description`) in all 5 `.agents/skills/*/SKILL.md` files.
+- Verified local environment: Node `v24.21.0`, npm `11.19.0`, Corepack `0.36.0`, `pnpm@12.31.0`, Git `2.55.0.windows.5`, AMPPS MySQL `8.0.43`.
+- Accepted **ADR-001 through ADR-009** in [docs/DECISIONS.md](DECISIONS.md).
+- Created monorepo foundation (`packages/contracts`, `packages/validation`, `apps/api`, `apps/web`), ESLint flat config (`eslint.config.mjs`), Prettier config, `.gitignore`, `.env.example`, and `.github/workflows/ci.yml`.
+- **Completed last Phase 1 item:** Provisioned local `explore_cambo` + `explore_cambo_shadow` databases (`utf8mb4_unicode_ci`) and dedicated local `explore_cambo_dev` MySQL user on AMPPS `127.0.0.1:3306`; generated random local credentials into gitignored `.env` (never committed or echoed).
 
-### Phase 0 environment & decisions
-- Detected local tools:
-  - Node.js: `v24.21.0` (`C:\nvm4w\nodejs\node.exe`)
-  - npm: `11.19.0`
-  - Corepack: `0.36.0`
-  - Git: `2.55.0.windows.5`
-  - Installed `pnpm`: `12.31.0` (global)
-  - AMPPS MySQL: `8.0.43` (`C:\Program Files\Ampps\mysql\bin\mysql.exe`); `explore_cambo` database does **not** exist yet in `C:\Program Files\Ampps\mysql\data`.
-- Verified key package compatibility:
-  - Prisma ORM **8** requires MySQL 8.4+ and blocks commands on MySQL 8.0.
-  - Accepted **ADR-007**: stay on AMPPS MySQL `8.0.43` and pin **Prisma ORM 7 LTS** (`prisma@7`, `@prisma/client@7`, Maintenance LTS until June 2028) when wiring the database in Phase 2.
-- Accepted **ADR-001 through ADR-009** in [docs/DECISIONS.md](DECISIONS.md), including HTTP-only SameSite cookies + CSRF for web (ADR-008) and pnpm workspaces without Turborepo initially (ADR-009).
-- Initialized Git repository on branch `main` (no commits yet).
-- Updated [AGENTS.md](../AGENTS.md) and [README.md](../README.md) to include `docs/PROGRESS.md` in the read/update workflow.
-
-### Phase 1 workspace foundation
-- Created monorepo config: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.env.example`, `.github/workflows/ci.yml`.
-- Created shared packages:
-  - `packages/contracts`: shared locale (`en`, `km`), currency (`USD`, `KHR`), verification status, area type, role, API error code, envelope, and health-check TypeScript contracts.
-  - `packages/validation`: shared Zod v4 schemas (`localeSchema`, `currencySchema`, `verificationStatusSchema`, `areaTypeSchema`, `userRoleSchema`, `paginationQuerySchema`, `officialCodeSchema`, `coordinatesSchema`, `moneyAmountSchema`) + Vitest unit tests.
-- Created `apps/api`:
-  - Express `5.3.0` + strict TypeScript `5.9.3` + Zod `4.6.7` + Helmet `9.0.0` + CORS `2.8.6`.
-  - `src/config/env.ts` (Zod env validation with production fail-fast checks).
-  - `src/shared/logger.ts` (structured JSON logger with secret-key redaction).
-  - `src/shared/api-error.ts`, `src/middleware/request-id.ts`, `src/middleware/error-handler.ts`.
-  - `src/modules/health/health.routes.ts` (`GET /api/v1/health`).
-  - `tests/health.test.ts` (Supertest + Vitest tests for health, request ID propagation, 404 envelope, malformed JSON, and production env validation).
-- Created `apps/web`:
-  - Next.js `16.5.3` App Router + React `19.3.1` + Tailwind CSS `4.3.5` + `lucide-react` `1.96.0`.
-  - Exact `docs/DESIGN.md` tokens in `src/app/globals.css`, reduced-motion safety, focus-visible ring, and `.font-khmer-copy` utility.
-  - `Inter`, `Playfair Display`, and `Noto Sans Khmer` configured via `next/font/google` in `src/app/layout.tsx`.
-  - Honest Phase 1 foundation shell in `src/app/page.tsx` (no invented destination facts or placeholder hours/prices).
-- Added ESLint flat config (`eslint.config.mjs`) with `eslint@9.39.5`, `@eslint/js@9.39.5`, `typescript-eslint@8.77.0`, and `globals@17.15.1` (note: pnpm warns `eslint@9.39.5` is deprecated — consider upgrading to ESLint 10 later).
-- Wired `lint` script in `package.json` and `.github/workflows/ci.yml`.
-- Confirmed local AMPPS MySQL (`127.0.0.1:3306`) is **OPEN** and accepting TCP connections from the host (blocked inside the isolated sandbox, open on the host). `explore_cambo` database has not been created yet.
-- Installed all dependencies with `pnpm@12.31.0`, approved `esbuild@0.28.2` build script (`pnpm-lock.yaml` passes supply-chain policies).
-- Added `"types": []` in `tsconfig.base.json` and explicit `typeRoots` in `apps/api` and `apps/web` to avoid picking up stray host `C:\Users\USER\node_modules\@types` packages.
+### Phase 2 — Database and domain foundation
+- Installed Prisma ORM 7 LTS in `apps/api` per **ADR-007**:
+  - `@prisma/client@7.10.1`, `@prisma/adapter-mariadb@7.10.1`, `dotenv@18.0.10`, `prisma@7.10.1` (approved `@prisma/engines` and `prisma` build scripts in pnpm).
+- Added [apps/api/prisma.config.ts](../apps/api/prisma.config.ts) loading root `.env` + optional `apps/api/.env` and passing `shadowDatabaseUrl` when set.
+- Added [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma) covering all core domains from `docs/DATABASE.md`:
+  - Accounts & auth: `users`, `roles`, `user_roles`, `sessions` (unique `token_hash`).
+  - Provenance & geography: `sources`, `verification_records`, `geography_sources`, `administrative_areas` (string `official_code`, unique `(source_id, official_code)`, explicit `area_type`, self-reference hierarchy).
+  - Places & metadata: `places`, `place_translations`, `categories`, `place_categories`, `interests`, `place_interests`, `media`, `place_images`, `opening_hours`, `place_costs` (`DECIMAL(12, 2)`).
+  - Trips & budgets: `trips` (`version` for optimistic concurrency), `trip_members`, `trip_destinations`, `trip_days`, `trip_activities`, `trip_expenses` (`DECIMAL(12, 2)`), `trip_share_links` (`token_hash`), `exchange_rates` (`DECIMAL(18, 6)`).
+  - Community & ops: `favorites`, `reviews`, `stories`, `place_submissions`, `reports`, `moderation_logs`, `audit_logs`, `settings`.
+- Generated and reviewed [migration.sql](../apps/api/prisma/migrations/20261226142947_init/migration.sql): confirmed **0 `FLOAT`/`DOUBLE` columns**, all tables `utf8mb4 COLLATE utf8mb4_unicode_ci`, `DECIMAL` money/rates/coordinates, string `official_code`, and hashed token fields.
+- Applied migration `20261226142947_init` to AMPPS MySQL `explore_cambo` (**35 tables total** including `_prisma_migrations`).
+- Added idempotent [apps/api/prisma/seed.ts](../apps/api/prisma/seed.ts) seeding system roles (`traveler`, `moderator`, `admin`) — verified idempotent by running twice.
+- Added [apps/api/src/shared/prisma.ts](../apps/api/src/shared/prisma.ts) and wired live database health check into `GET /api/v1/health` (`200 ok / connected` when DB responds, `503 degraded / unreachable` when DB check fails).
+- Updated `.gitignore` and `eslint.config.mjs` to ignore generated `apps/api/src/generated/`.
+- Updated `apps/api/package.json` scripts (`build`, `typecheck`, `test` run `prisma generate` first; added `db:generate`, `db:validate`, `db:migrate`, `db:deploy`, `db:seed`).
 
 ---
 
@@ -57,36 +39,38 @@
 
 | Command | Result | Notes |
 |---|---|---|
-| `pnpm lint` | PASS | 0 errors, 0 warnings across packages and apps |
-| `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` (`next typegen && tsc --noEmit`) |
-| `pnpm test` | PASS | `packages/validation` (5/5 tests) + `apps/api` (5/5 tests) = 10/10 passed |
-| `pnpm build` (sandboxed) | PARTIAL | `contracts`, `validation`, `api` passed; `apps/web` failed inside offline sandbox fetching Google Fonts |
-| `pnpm --filter @explore-cambo/web build` (with network) | PASS | Compiled in 5.7s, TS in 2.1s, prerendered `/` and `/_not-found` in 11s total |
-| `pnpm format:check` | PASS | All matched files use Prettier code style (`.prettierignore` excludes generated `apps/web/next-env.d.ts`) |
+| `prisma validate` | PASS | `apps/api/prisma/schema.prisma` valid |
+| `prisma migrate deploy` | PASS | Applied `20261226142947_init` on `explore_cambo` |
+| `prisma db seed` (x2) | PASS | Idempotent; seeded `traveler`, `moderator`, `admin` |
+| `prisma migrate status` | PASS | `Database schema is up to date!` (35 tables verified via Prisma client) |
+| Live API `/api/v1/health` probe | PASS | `HTTP 200`, `status: "ok"`, `database.status: "connected"` |
+| `pnpm format` / `format:check` | PASS | All matched files formatted |
+| `pnpm lint` | PASS | 0 errors, 0 warnings |
+| `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
+| `pnpm test` | PASS | `packages/validation` (5/5) + `apps/api` (7/7) = 12/12 passed |
+| `pnpm --filter @explore-cambo/api build` | PASS | Generated Prisma client + compiled `dist/` |
+
+*(Note: `pnpm --filter @explore-cambo/web build` was previously verified PASS with network access in Phase 1; web app source was unchanged in Phase 2.)*
 
 ---
 
 ## Known limitations / open decisions
 
-1. **Local MySQL database (`explore_cambo`) & `.env`**: Port `3306` is open on AMPPS MySQL `8.0.43`, but the `explore_cambo` DB, dev user, and gitignored `.env` file have not been created yet.
-2. **ESLint deprecation notice**: `pnpm` flagged `eslint@9.39.5` as deprecated (newer major ESLint available). Upgrade once `typescript-eslint` peer compatibility is confirmed.
-3. **Google Fonts during offline/sandboxed builds**: `next/font/google` requires network access at build time. Consider self-hosting fonts (`@fontsource` or `next/font/local`) in Phase 5 for deterministic offline/CI builds.
-4. **Pending Phase 0 items**: full MVP scope sign-off, brand palette/typography visual review, Expo compatibility check (later, before Phase 11), map/routing provider selection (Phase 6), official geography dataset confirmation (Phase 4), and production hosting choice (Phase 13).
-5. **Minor doc drift** noticed during initial review (not yet edited):
-   - `Explore-Cambo-Blueprint.md` lists `GET /provinces/:id/districts` while `docs/API.md` lists `GET /areas/:areaId/children`.
-   - `Explore-Cambo-Blueprint.md` mentions `geography_sources`, while `docs/DATABASE.md` expands provenance to `sources` + `verification_records` and adds `trip_share_links`/`reports`.
-   - No open-source/proprietary license file selected yet.
-6. **Prettier** formatted existing docs (`*.md`) during the initial run; `package.json` `format` script now matches `format:check` (`**/*.{ts,tsx,js,mjs,json,css}`) so future runs won't unexpectedly reformat Markdown docs.
-7. **Git**: repo initialized on `main`, initial commit not created yet.
+1. **Backup/restore drill** for `explore_cambo` is still unchecked in Phase 2 (empty-DB migration itself succeeded).
+2. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated (newer major available).
+3. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosted fonts in Phase 5.
+4. **Prisma 8 upgrade prompt**: CLI notes `7.10.1 -> 8.0.1` is available, but **do not upgrade** while on AMPPS MySQL `8.0.43` (see **ADR-007**).
+5. **Minor doc drift** still to reconcile when drafting OpenAPI/API modules: Blueprint `GET /provinces/:id/districts` vs `docs/API.md` `GET /areas/:areaId/children`.
+6. **Local `.env`** exists on this machine only (gitignored). If cloning on a new machine, copy `.env.example` to `.env`, create `explore_cambo` + `explore_cambo_shadow` in MySQL, and run `pnpm --filter @explore-cambo/api db:deploy && pnpm --filter @explore-cambo/api db:seed`.
 
 ---
 
 ## Exact next steps
 
-1. Finish Phase 1 DB verification:
-   - Create the `explore_cambo` database and a dedicated local dev MySQL user in AMPPS/phpMyAdmin (or tell the agent your preferred local setup), then copy `.env.example` to `.env` with your local `DATABASE_URL` and secrets (never commit `.env`).
-   - Run an actual MySQL connection check from `apps/api` and check off `Confirm local MySQL connection.` in `docs/TODO.md`.
-2. Start **Phase 2 — Database and domain foundation**:
-   - Install `prisma@7.10.1`, `@prisma/client@7.10.1`, and `@prisma/adapter-mariadb@7.10.1` in `apps/api` (per **ADR-007**).
-   - Design initial Prisma schema matching `docs/DATABASE.md` (geography hierarchy with string `official_code`, provenance `sources` + `verification_records`, users/roles/sessions, places/translations/categories/hours/costs, trips/days/activities/expenses/share links).
-   - Generate and review initial migration SQL, apply locally, add deterministic seed fixtures, and test empty-DB migration.
+1. Start **Phase 3 — Authentication and users** (following **ADR-008** and `docs/SECURITY.md`):
+   - Choose and install password-hashing library (e.g., `argon2` or Node built-in `crypto.scrypt` — prefer `crypto.scrypt` with zero native build risk on Windows, or verify `argon2` compatibility).
+   - Add cookie parser, CSRF double-submit/token middleware, and rate limiting (`express-rate-limit`) for auth routes.
+   - Implement `apps/api/src/modules/auth/` (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/csrf`) with hashed session tokens in `sessions`, session rotation, and generic error messages to avoid account enumeration.
+   - Implement `apps/api/src/modules/users/` (`GET /api/v1/users/me`, `PATCH /api/v1/users/me`) and server-side RBAC middleware (`requireAuth`, `requireRole`).
+   - Add unit + integration tests against local MySQL (auth lifecycle, invalid creds, revoked sessions, CSRF enforcement, RBAC denial).
+2. After Phase 3, begin **Phase 4 — Geography and places** (official MEF 2025 Cambodia Geographical List import validator + API).

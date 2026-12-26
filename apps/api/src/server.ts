@@ -1,10 +1,26 @@
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './shared/logger.js';
+import { createPrismaClient } from './shared/prisma.js';
+
+config({ path: resolve(import.meta.dirname, '../../../.env') });
+config({ path: resolve(import.meta.dirname, '../../.env'), override: true });
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
-const app = createApp(env, { logger });
+const prisma = env.DATABASE_URL ? createPrismaClient(env.DATABASE_URL) : undefined;
+
+const app = createApp(env, {
+  logger,
+  checkDatabase: prisma
+    ? async () => {
+        await prisma.$queryRaw`SELECT 1`;
+        return true;
+      }
+    : undefined,
+});
 
 const server = app.listen(env.API_PORT, env.API_HOST, () => {
   logger.info('Explore Cambo API started', {
@@ -15,7 +31,10 @@ const server = app.listen(env.API_PORT, env.API_HOST, () => {
 
 function shutdown(signal: string): void {
   logger.info('Shutdown signal received', { signal });
-  server.close((error) => {
+  server.close(async (error) => {
+    if (prisma) {
+      await prisma.$disconnect();
+    }
     if (error) {
       logger.error('Error while shutting down server', {
         errorMessage: error.message,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
 
-function createTestApp() {
+function createTestApp(checkDatabase?: () => Promise<boolean>) {
   const env = loadEnv({
     NODE_ENV: 'test',
     API_PORT: '4000',
@@ -14,10 +14,30 @@ function createTestApp() {
     COOKIE_SECURE: 'false',
     COOKIE_SAME_SITE: 'lax',
   });
-  return createApp(env);
+  return createApp(env, { checkDatabase });
 }
 
 describe('GET /api/v1/health', () => {
+  it('returns connected database status when health probe succeeds', async () => {
+    const app = createTestApp(async () => true);
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('ok');
+    expect(res.body.data.database.status).toBe('connected');
+  });
+
+  it('returns 503 degraded status when database health probe fails', async () => {
+    const app = createTestApp(async () => {
+      throw new Error('connection refused');
+    });
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.status).toBe(503);
+    expect(res.body.data.status).toBe('degraded');
+    expect(res.body.data.database.status).toBe('unreachable');
+  });
+
   it('returns consistent success envelope with requestId and security headers', async () => {
     const app = createTestApp();
     const res = await request(app).get('/api/v1/health');

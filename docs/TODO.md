@@ -22,16 +22,16 @@
 - [x] Add shared contracts/validation packages where genuinely shared.
 - [x] Configure lint, format, type-check, and test scripts.
 - [x] Add `.gitignore`, `.env.example`, and CI workflow.
-- [ ] Confirm local MySQL connection.
+- [x] Confirm local MySQL connection.
 - [x] Add health endpoint and structured request logging.
 
 ## Phase 2 — Database and domain foundation
 
-- [ ] Create Prisma configuration compatible with selected version.
-- [ ] Design initial schema and review migration SQL.
-- [ ] Add migrations and seed fixtures.
-- [ ] Add source/provenance tables.
-- [ ] Test empty-database migration and restore process.
+- [x] Create Prisma configuration compatible with selected version.
+- [x] Design initial schema and review migration SQL.
+- [x] Add migrations and seed fixtures.
+- [x] Add source/provenance tables.
+- [ ] Test empty-database migration and restore process. (Empty-DB initial migration verified; backup/restore drill pending.)
 
 ## Phase 3 — Authentication and users
 
