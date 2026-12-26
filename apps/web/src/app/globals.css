@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+@theme inline {
+  /* Explore Cambo brand palette (docs/DESIGN.md) */
+  --color-forest-900: #173d35;
+  --color-sandstone-500: #c99b62;
+  --color-ivory-50: #f7f3eb;
+  --color-charcoal-900: #202824;
+  --color-sage-600: #66736d;
+  --color-night-950: #101c19;
+  --color-night-900: #1b2b26;
+
+  /* Semantic tokens */
+  --color-background: var(--color-ivory-50);
+  --color-surface: #ffffff;
+  --color-foreground: var(--color-charcoal-900);
+  --color-muted: var(--color-sage-600);
+  --color-primary: var(--color-forest-900);
+  --color-accent: var(--color-sandstone-500);
+  --color-border: #d8d2c7;
+
+  /* Typography */
+  --font-sans: var(--font-inter), var(--font-noto-sans-khmer), system-ui, sans-serif;
+  --font-serif: var(--font-playfair-display), Georgia, serif;
+  --font-khmer: var(--font-noto-sans-khmer), system-ui, sans-serif;
+
+  /* Radii (docs/DESIGN.md: 8, 16, 24 px) */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.font-khmer-copy {
+  font-family: var(--font-khmer);
+  line-height: 1.75;
+}

@@ -1,0 +1,27 @@
+{
+  "name": "explore-cambo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @explore-cambo/api dev",
+    "dev:web": "pnpm --filter @explore-cambo/web dev",
+    "build": "pnpm --filter @explore-cambo/contracts build && pnpm --filter @explore-cambo/validation build && pnpm --filter @explore-cambo/api build && pnpm --filter @explore-cambo/web build",
+    "typecheck": "pnpm --filter @explore-cambo/contracts build && pnpm --filter @explore-cambo/validation build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @explore-cambo/contracts build && pnpm --filter @explore-cambo/validation build && pnpm -r test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,css}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}
