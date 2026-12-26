@@ -3,21 +3,45 @@
 @theme inline {
   /* Explore Cambo brand palette (docs/DESIGN.md) */
   --color-forest-900: #173d35;
+  --color-forest-800: #1f4f45;
   --color-sandstone-500: #c99b62;
+  --color-sandstone-700: #7c5827;
   --color-ivory-50: #f7f3eb;
+  --color-ivory-100: #eee8dc;
   --color-charcoal-900: #202824;
-  --color-sage-600: #66736d;
+  --color-sage-600: #55615c;
   --color-night-950: #101c19;
   --color-night-900: #1b2b26;
 
   /* Semantic tokens */
   --color-background: var(--color-ivory-50);
   --color-surface: #ffffff;
+  --color-surface-subtle: var(--color-ivory-100);
   --color-foreground: var(--color-charcoal-900);
   --color-muted: var(--color-sage-600);
   --color-primary: var(--color-forest-900);
+  --color-primary-hover: var(--color-forest-800);
   --color-accent: var(--color-sandstone-500);
-  --color-border: #d8d2c7;
+  --color-accent-text: var(--color-sandstone-700);
+  --color-border: #d5cfc3;
+  --color-border-strong: #b8b0a1;
+
+  /* Status tokens (WCAG 2.2 AA contrast verified on light tint surfaces) */
+  --color-verified-bg: #e7f3ee;
+  --color-verified-fg: #144d39;
+  --color-verified-border: #a6cfc0;
+  --color-estimated-bg: #fbf3e6;
+  --color-estimated-fg: #6b491b;
+  --color-estimated-border: #e0c394;
+  --color-stale-bg: #fcefe9;
+  --color-stale-fg: #7a2f15;
+  --color-stale-border: #e4b5a3;
+  --color-unknown-bg: #edf0ee;
+  --color-unknown-fg: #3b4642;
+  --color-unknown-border: #c5ccc9;
+  --color-danger-bg: #fcebea;
+  --color-danger-fg: #842029;
+  --color-danger-border: #e5b3b7;
 
   /* Typography */
   --font-sans: var(--font-inter), var(--font-noto-sans-khmer), system-ui, sans-serif;
@@ -37,6 +61,7 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   :focus-visible {
@@ -54,6 +79,20 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+.font-khmer-ui {
+  font-family: var(--font-khmer);
+  line-height: 1.75;
+}
+
+.font-khmer-ui h1,
+.font-khmer-ui h2,
+.font-khmer-ui h3,
+.font-khmer-ui h4 {
+  font-family: var(--font-khmer);
+  line-height: 1.45;
+  letter-spacing: 0;
 }
 
 .font-khmer-copy {

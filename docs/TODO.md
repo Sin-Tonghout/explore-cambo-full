@@ -50,17 +50,17 @@
 - [x] Add geography API.
 - [x] Build place/category/translation schema.
 - [x] Build admin place CRUD and review states.
-- [ ] Add provenance and freshness display. (API provenance/freshness payloads complete; web UI display pending Phase 5.)
+- [x] Add provenance and freshness display.
 
 ## Phase 5 — Bilingual discovery web
 
-- [ ] Locale routing and language switcher.
-- [ ] Khmer/English translation structure.
-- [ ] Homepage and Cambodia overview.
-- [ ] Explore/search pages.
-- [ ] Area detail pages.
-- [ ] Place detail page.
-- [ ] Responsive and accessibility review.
+- [x] Locale routing and language switcher.
+- [x] Khmer/English translation structure.
+- [x] Homepage and Cambodia overview.
+- [x] Explore/search pages.
+- [x] Area detail pages.
+- [x] Place detail page.
+- [ ] Responsive and accessibility review. (Semantic HTML, WCAG token contrast, focus rings, skip link, and reduced-motion implemented; real browser/360–1920px/screen-reader QA pending.)
 
 ## Phase 6 — Maps and search
 
