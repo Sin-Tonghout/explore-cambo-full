@@ -3,6 +3,7 @@ import {
   AREA_TYPES,
   CURRENCIES,
   PLACE_STATUSES,
+  ROUTE_MODES,
   SUPPORTED_LOCALES,
   USER_ROLES,
   VERIFICATION_STATUSES,
@@ -14,6 +15,7 @@ export const verificationStatusSchema = z.enum(VERIFICATION_STATUSES);
 export const areaTypeSchema = z.enum(AREA_TYPES);
 export const userRoleSchema = z.enum(USER_ROLES);
 export const placeStatusSchema = z.enum(PLACE_STATUSES);
+export const routeModeSchema = z.enum(ROUTE_MODES);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -162,12 +164,51 @@ export const geographyImportRequestSchema = z
   })
   .strict();
 
+export const bboxSchema = z
+  .string()
+  .trim()
+  .transform((raw, ctx) => {
+    const parts = raw.split(',').map((part) => Number(part.trim()));
+    if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'bbox must contain 4 comma-separated numbers: minLng,minLat,maxLng,maxLat',
+      });
+      return z.NEVER;
+    }
+    const [minLng, minLat, maxLng, maxLat] = parts as [number, number, number, number];
+    if (minLng < -180 || maxLng > 180 || minLat < -90 || maxLat > 90) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'bbox coordinates are out of valid latitude/longitude bounds',
+      });
+      return z.NEVER;
+    }
+    if (minLng >= maxLng || minLat >= maxLat) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'bbox requires minLng < maxLng and minLat < maxLat',
+      });
+      return z.NEVER;
+    }
+    return { minLng, minLat, maxLng, maxLat };
+  });
+
+export const routeEstimateRequestSchema = z
+  .object({
+    origin: coordinatesSchema,
+    destination: coordinatesSchema,
+    mode: routeModeSchema.default('unknown'),
+  })
+  .strict();
+
 export const listPlacesQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   areaId: uuidSchema.optional(),
   includeDescendants: booleanQuerySchema.default(false),
   category: z.string().trim().max(100).optional(),
   interest: z.string().trim().max(100).optional(),
+  bbox: bboxSchema.optional(),
   locale: localeSchema.default('en'),
 });
 
@@ -321,3 +362,4 @@ export type CreateCategoryRequestInput = z.infer<typeof createCategoryRequestSch
 export type CreateInterestRequestInput = z.infer<typeof createInterestRequestSchema>;
 export type CreateSourceRequestInput = z.infer<typeof createSourceRequestSchema>;
 export type CreateVerificationRequestInput = z.infer<typeof createVerificationRequestSchema>;
+export type RouteEstimateRequestInput = z.infer<typeof routeEstimateRequestSchema>;

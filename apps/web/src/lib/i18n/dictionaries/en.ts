@@ -130,6 +130,26 @@ export const enDictionary: Dictionary = {
       'No verified destinations match your current filters. Try clearing filters, searching another keyword, or expanding to include sub-areas.',
     browseProvincesAction: 'View provinces',
     expandScopeAction: 'Include sub-areas',
+    viewModeLabel: 'Display mode',
+    listView: 'List',
+    mapView: 'Map',
+    bboxFilterLabel: 'Map area',
+  },
+  map: {
+    regionLabel: 'Interactive destination map',
+    markerListHeading: 'Places on this map',
+    noCoordinatesTitle: 'No mapped coordinates for these results',
+    noCoordinatesBody:
+      'These destinations do not have confirmed latitude and longitude yet. Browse the list view below for details.',
+    unconfiguredTitle: 'Map tiles not configured yet',
+    unconfiguredBody:
+      'Configure a licensed MapLibre style URL (NEXT_PUBLIC_MAP_STYLE_URL) to enable interactive tiles. The accessible list of destinations remains available below.',
+    loadErrorTitle: 'Map tiles could not be loaded',
+    loadErrorBody:
+      'The map provider did not respond. You can still browse every destination in the list below.',
+    openPlace: 'Open place',
+    coordinatesPrefix: 'Coords',
+    attributionFallback: 'Map attribution will appear when a licensed tile provider is configured.',
   },
   area: {
     breadcrumbLabel: 'Area breadcrumb',

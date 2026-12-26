@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { List, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-react';
 import { PlaceCard } from '@/components/discovery/place-card';
+import { PlaceMap } from '@/components/map/place-map';
 import { EmptyState, ErrorState } from '@/components/ui/state-panel';
 import { fetchCategories, fetchInterests, fetchPlaces, fetchProvinces } from '@/lib/api/client';
 import { getDictionary } from '@/lib/i18n';
@@ -25,6 +26,8 @@ function buildExploreHref(
     includeDescendants?: boolean;
     category?: string;
     interest?: string;
+    bbox?: string;
+    view?: 'list' | 'map';
     page?: number;
   },
 ): string {
@@ -34,6 +37,8 @@ function buildExploreHref(
   if (state.areaId && state.includeDescendants) qs.set('includeDescendants', 'true');
   if (state.category) qs.set('category', state.category);
   if (state.interest) qs.set('interest', state.interest);
+  if (state.bbox) qs.set('bbox', state.bbox);
+  if (state.view === 'map') qs.set('view', 'map');
   if (state.page && state.page > 1) qs.set('page', String(state.page));
   const query = qs.toString();
   return query ? `/${locale}/explore?${query}` : `/${locale}/explore`;
@@ -56,6 +61,8 @@ export default async function ExplorePage({
   const includeDescendants = readString(raw, 'includeDescendants') === 'true';
   const category = readString(raw, 'category');
   const interest = readString(raw, 'interest');
+  const bbox = readString(raw, 'bbox');
+  const view: 'list' | 'map' = readString(raw, 'view') === 'map' ? 'map' : 'list';
   const parsedPage = Number.parseInt(readString(raw, 'page'), 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const pageSize = 12;
@@ -67,6 +74,7 @@ export default async function ExplorePage({
       includeDescendants: areaId ? includeDescendants : false,
       category: category || undefined,
       interest: interest || undefined,
+      bbox: bbox || undefined,
       locale,
       page,
       pageSize,
@@ -80,13 +88,15 @@ export default async function ExplorePage({
   const categories = categoriesResult.ok ? categoriesResult.data : [];
   const interests = interestsResult.ok ? interestsResult.data : [];
 
-  const currentState = { q, areaId, includeDescendants, category, interest, page };
+  const currentState = { q, areaId, includeDescendants, category, interest, bbox, view, page };
   const returnQuery = new URLSearchParams();
   if (q) returnQuery.set('q', q);
   if (areaId) returnQuery.set('areaId', areaId);
   if (areaId && includeDescendants) returnQuery.set('includeDescendants', 'true');
   if (category) returnQuery.set('category', category);
   if (interest) returnQuery.set('interest', interest);
+  if (bbox) returnQuery.set('bbox', bbox);
+  if (view === 'map') returnQuery.set('view', 'map');
   if (page > 1) returnQuery.set('page', String(page));
   const returnQueryStr = returnQuery.toString();
 
@@ -148,6 +158,13 @@ export default async function ExplorePage({
       removeHref: buildExploreHref(locale, { ...currentState, interest: '', page: 1 }),
     });
   }
+  if (bbox) {
+    chips.push({
+      key: 'bbox',
+      label: `${dictionary.explore.bboxFilterLabel}: ${bbox}`,
+      removeHref: buildExploreHref(locale, { ...currentState, bbox: '', page: 1 }),
+    });
+  }
 
   const total = placesResult.ok ? placesResult.meta.total : 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -177,6 +194,8 @@ export default async function ExplorePage({
         action={localeHref(locale, '/explore')}
         className="space-y-5 rounded-md border border-border bg-surface p-5 sm:p-6"
       >
+        {view === 'map' ? <input type="hidden" name="view" value="map" /> : null}
+        {bbox ? <input type="hidden" name="bbox" value={bbox} /> : null}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <label htmlFor="explore-q" className="block text-xs font-semibold text-foreground">
@@ -316,11 +335,44 @@ export default async function ExplorePage({
             ))
           )}
         </div>
-        {placesResult.ok ? (
-          <p className="text-sm font-medium text-foreground" aria-live="polite">
-            {resultLabel}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {placesResult.ok ? (
+            <p className="text-sm font-medium text-foreground" aria-live="polite">
+              {resultLabel}
+            </p>
+          ) : null}
+
+          <div
+            role="group"
+            aria-label={dictionary.explore.viewModeLabel}
+            className="inline-flex rounded-sm border border-border bg-surface p-1"
+          >
+            <Link
+              href={buildExploreHref(locale, { ...currentState, view: 'list' })}
+              aria-current={view === 'list' ? 'true' : undefined}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-sm px-3 text-xs font-semibold transition-colors ${
+                view === 'list'
+                  ? 'bg-primary text-surface'
+                  : 'text-foreground hover:bg-surface-subtle'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{dictionary.explore.listView}</span>
+            </Link>
+            <Link
+              href={buildExploreHref(locale, { ...currentState, view: 'map' })}
+              aria-current={view === 'map' ? 'true' : undefined}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-sm px-3 text-xs font-semibold transition-colors ${
+                view === 'map'
+                  ? 'bg-primary text-surface'
+                  : 'text-foreground hover:bg-surface-subtle'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{dictionary.explore.mapView}</span>
+            </Link>
+          </div>
+        </div>
       </div>
 
       {/* Results / Empty / Error */}
@@ -377,17 +429,33 @@ export default async function ExplorePage({
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {placesResult.data.map((place) => (
-              <PlaceCard
-                key={place.id}
-                place={place}
-                locale={locale}
-                dictionary={dictionary}
-                returnQuery={returnQueryStr || undefined}
-              />
-            ))}
-          </div>
+          {view === 'map' ? (
+            <PlaceMap
+              points={placesResult.data.map((place) => ({
+                id: place.id,
+                slug: place.slug,
+                name: place.name,
+                areaLabel: locale === 'km' ? place.area.nameKm : place.area.nameEn,
+                latitude: place.latitude,
+                longitude: place.longitude,
+              }))}
+              locale={locale}
+              labels={dictionary.map}
+              returnQuery={returnQueryStr || undefined}
+            />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {placesResult.data.map((place) => (
+                <PlaceCard
+                  key={place.id}
+                  place={place}
+                  locale={locale}
+                  dictionary={dictionary}
+                  returnQuery={returnQueryStr || undefined}
+                />
+              ))}
+            </div>
+          )}
 
           {totalPages > 1 ? (
             <nav

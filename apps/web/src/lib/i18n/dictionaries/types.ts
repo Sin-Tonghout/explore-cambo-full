@@ -100,6 +100,23 @@ export interface Dictionary {
     emptyBody: string;
     browseProvincesAction: string;
     expandScopeAction: string;
+    viewModeLabel: string;
+    listView: string;
+    mapView: string;
+    bboxFilterLabel: string;
+  };
+  map: {
+    regionLabel: string;
+    markerListHeading: string;
+    noCoordinatesTitle: string;
+    noCoordinatesBody: string;
+    unconfiguredTitle: string;
+    unconfiguredBody: string;
+    loadErrorTitle: string;
+    loadErrorBody: string;
+    openPlace: string;
+    coordinatesPrefix: string;
+    attributionFallback: string;
   };
   area: {
     breadcrumbLabel: string;

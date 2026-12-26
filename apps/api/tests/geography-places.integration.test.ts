@@ -343,5 +343,18 @@ describe.skipIf(!runIntegration)('geography, places & admin integration (MySQL)'
     const suggestRes = await request(app).get(`/api/v1/search/suggestions?q=${runId}`);
     expect(suggestRes.status).toBe(200);
     expect(suggestRes.body.data.some((s: { type: string }) => s.type === 'place')).toBe(true);
+
+    // Bounding-box viewport filter includes matching coords and excludes non-matching bbox
+    const insideBbox = await request(app).get(
+      `/api/v1/places?q=${runId}&bbox=103.5,13.0,104.2,13.8`,
+    );
+    expect(insideBbox.status).toBe(200);
+    expect(insideBbox.body.data).toHaveLength(1);
+
+    const outsideBbox = await request(app).get(
+      `/api/v1/places?q=${runId}&bbox=104.5,11.0,105.5,12.0`,
+    );
+    expect(outsideBbox.status).toBe(200);
+    expect(outsideBbox.body.data).toEqual([]);
   });
 });

@@ -260,3 +260,25 @@ export interface SearchSuggestionDto {
   label: string;
   secondaryLabel: string | null;
 }
+
+export interface BoundingBox {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+}
+
+export const ROUTE_MODES = ['car', 'motorbike', 'tuk_tuk', 'walking', 'bus', 'unknown'] as const;
+export type RouteMode = (typeof ROUTE_MODES)[number];
+
+export interface RouteEstimateDto {
+  status: 'available' | 'unavailable';
+  mode: RouteMode;
+  durationMinutes: number | null;
+  distanceKm: number | null;
+  isEstimate: boolean;
+  isStale: boolean;
+  source: string | null;
+  retrievedAt: string | null;
+  warning: string | null;
+}

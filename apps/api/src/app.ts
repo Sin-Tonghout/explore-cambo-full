@@ -20,6 +20,9 @@ import {
   createSearchRouter,
 } from './modules/places/places.routes.js';
 import { PlacesService } from './modules/places/places.service.js';
+import { createRoutingRouter } from './modules/routing/routing.routes.js';
+import { RoutingService } from './modules/routing/routing.service.js';
+import type { RoutingProvider } from './modules/routing/routing.types.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
 import { createLogger, type Logger } from './shared/logger.js';
@@ -29,6 +32,7 @@ export interface CreateAppOptions {
   logger?: Logger;
   prisma?: DbClient;
   checkDatabase?: DatabaseHealthCheck;
+  routingProvider?: RoutingProvider;
   csrfSecret?: string;
   authRateLimitMax?: number;
   csrfRateLimitMax?: number;
@@ -65,6 +69,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
   });
 
   app.use('/api/v1/health', createHealthRouter(env, options.checkDatabase));
+  app.use('/api/v1/routing', createRoutingRouter(new RoutingService(options.routingProvider)));
 
   const csrfSecret = options.csrfSecret ?? env.CSRF_SECRET;
   if (options.prisma) {

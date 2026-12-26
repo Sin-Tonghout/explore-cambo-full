@@ -92,6 +92,18 @@ export class PlacesService {
     return {
       ...(statusFilter !== undefined ? { status: statusFilter } : {}),
       ...(areaCondition !== undefined ? { areaId: areaCondition } : {}),
+      ...(query.bbox
+        ? {
+            latitude: {
+              gte: new Prisma.Decimal(query.bbox.minLat),
+              lte: new Prisma.Decimal(query.bbox.maxLat),
+            },
+            longitude: {
+              gte: new Prisma.Decimal(query.bbox.minLng),
+              lte: new Prisma.Decimal(query.bbox.maxLng),
+            },
+          }
+        : {}),
       ...(query.category
         ? {
             categories: {

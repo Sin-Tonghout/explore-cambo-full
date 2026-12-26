@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PlaceCard } from '@/components/discovery/place-card';
+import { PlaceMap } from '@/components/map/place-map';
 import { EmptyState, ErrorState } from '@/components/ui/state-panel';
 import { VerificationBadge } from '@/components/ui/verification-badge';
 import { fetchPlaceById, fetchRelatedPlaces } from '@/lib/api/client';
@@ -364,8 +365,8 @@ export default async function PlaceDetailPage({
             )}
           </section>
 
-          {/* Coordinates */}
-          <section className="space-y-2 rounded-md border border-border bg-surface p-6">
+          {/* Coordinates & Map Preview */}
+          <section className="space-y-3 rounded-md border border-border bg-surface p-6">
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
               <h2 className="text-base font-semibold text-foreground">
@@ -373,9 +374,26 @@ export default async function PlaceDetailPage({
               </h2>
             </div>
             {place.latitude !== null && place.longitude !== null ? (
-              <p className="font-mono text-sm text-foreground">
-                {place.latitude.toFixed(6)}, {place.longitude.toFixed(6)}
-              </p>
+              <>
+                <p className="font-mono text-sm text-foreground">
+                  {place.latitude.toFixed(6)}, {place.longitude.toFixed(6)}
+                </p>
+                <PlaceMap
+                  points={[
+                    {
+                      id: place.id,
+                      slug: place.slug,
+                      name: place.name,
+                      areaLabel: locale === 'km' ? place.area.nameKm : place.area.nameEn,
+                      latitude: place.latitude,
+                      longitude: place.longitude,
+                    },
+                  ]}
+                  locale={locale}
+                  labels={dictionary.map}
+                  compact
+                />
+              </>
             ) : (
               <p className="text-sm text-muted">{dictionary.place.noCoordinatesNote}</p>
             )}

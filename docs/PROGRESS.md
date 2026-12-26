@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-26  
-**Current phase:** Phase 5 — Bilingual discovery web (core routes & SSR verified; browser responsive/a11y QA pending) — ready for **Phase 6 — Maps and search** (or **Phase 7 — Recommendation and itinerary generation** while choosing a map tile provider)
+**Current phase:** Phase 6 — Maps and search (provider-agnostic MapLibre adapter, `bbox` viewport filter & routing boundary complete; licensed tile/routing provider keys pending) — ready for **Phase 7 — Recommendation and itinerary generation**
 
 ---
 
@@ -13,42 +13,35 @@
 - Fixed YAML frontmatter in all 5 `.agents/skills/*/SKILL.md` files.
 - Verified local environment: Node `v24.21.0`, npm `11.19.0`, Corepack `0.36.0`, `pnpm@12.31.0`, Git `2.55.0.windows.5`, AMPPS MySQL `8.0.43`.
 - Accepted **ADR-001 through ADR-009** in [docs/DECISIONS.md](DECISIONS.md).
-- Created monorepo foundation (`packages/contracts`, `packages/validation`, `apps/api`, `apps/web`), ESLint, Prettier, `.gitignore`, `.env.example`, and CI workflow.
-- Provisioned local `explore_cambo` + `explore_cambo_shadow` databases (`utf8mb4_unicode_ci`) and dedicated `explore_cambo_dev` user; generated gitignored `.env`.
+- Monorepo foundation (`packages/contracts`, `packages/validation`, `apps/api`, `apps/web`), ESLint, Prettier, `.gitignore`, `.env.example`, CI workflow, local MySQL dev DB & gitignored `.env`.
 
 ### Phase 2 — Database and domain foundation (committed as `460db01`)
-- Installed Prisma ORM 7 LTS (`7.10.1`) + `@prisma/adapter-mariadb@7.10.1` (**ADR-007**).
-- Schema (34 domain tables), migration `20261226142947_init` (35 tables total), idempotent role seed (`traveler`, `moderator`, `admin`), live DB health probe.
+- Prisma ORM 7 LTS (`7.10.1`) + `@prisma/adapter-mariadb@7.10.1` (**ADR-007**), 34 domain tables, initial migration `20261226142947_init`, idempotent role seed, live DB health probe.
 
 ### Phase 3 — Authentication and users (committed as `24d8a2a`)
-- `crypto.scrypt` password hashing, opaque SHA-256 hashed sessions, HMAC double-submit CSRF, `express-rate-limit` (`429`), `createRequireAuth` / `requireRole`, DB audit logs.
-- Endpoints: `/api/v1/auth/{csrf,register,login,logout}`, `/api/v1/users/me`.
+- `crypto.scrypt`, SHA-256 hashed opaque sessions, HMAC double-submit CSRF, `express-rate-limit` (`429`), RBAC middleware, DB audit logs, `/auth/*`, `/users/me`.
 
 ### Phase 4 — Geography and places API (committed as `f15f24e`)
-- MEF 2025 Cambodia Geographical List schema documented (`pd_68e370856a965e00074a5e7b`).
-- Geography validator, repeatable transactional importer (`--dry-run`), CLI (`geography:import`), public geography endpoints (`/provinces`, `/areas`, `/areas/:areaId`, `/areas/:areaId/children`).
-- Places & provenance endpoints (`/places`, `/places/:placeId`, `/places/:placeId/related`, `/search/suggestions`, `/categories`, `/interests`) with explicit translation fallback, 180-day freshness window, and `DECIMAL` money strings.
-- RBAC- + CSRF-protected admin CRUD under `/api/v1/admin/*` enforcing provenance gate before `verified` publication.
-- Env-driven local admin bootstrap script `apps/api/prisma/create-admin.ts` (`pnpm --filter @explore-cambo/api admin:bootstrap`).
+- MEF 2025 geography schema documented (`pd_68e370856a965e00074a5e7b`), validator, transactional importer (`--dry-run`), CLI (`geography:import`), public geography/places/search-suggestions/categories/interests endpoints, explicit fallback, 180-day freshness window, RBAC+CSRF admin CRUD with provenance gate, env-driven `admin:bootstrap` script.
 
-### Phase 5 — Bilingual discovery web (`apps/web`)
-- Updated `apps/web/src/app/globals.css` with semantic `docs/DESIGN.md` tokens, WCAG 2.2 AA status-badge color tokens (verified/estimated/stale/unknown/danger), solid surfaces (no decorative gradients), `overflow-x: clip`, focus-visible rings, reduced-motion safety, and `.font-khmer-ui` / `.font-khmer-copy` typography rules.
-- Added bilingual i18n architecture (`src/lib/i18n/`): `config.ts`, typed `Dictionary`, complete `en.ts` and `km.ts` dictionaries — no hardcoded UI copy in components.
-- Added typed server-safe API client (`src/lib/api/client.ts`) with 5s `AbortController` timeout returning structured `OFFLINE` / `NOT_FOUND` / `ERROR` states so pages never crash when the API is unreachable.
-- Built reusable components:
-  - `BrandMark` (original geometric temple/horizon SVG mark)
-  - `VerificationBadge` (Lucide icon + text label + color — never color alone)
-  - `EmptyState`, `ErrorState`, `CardGridSkeleton` (clear recovery actions, no dead ends)
-  - `LanguageSwitcher` (client component preserving current route and query string)
-  - `SiteHeader` (skip link, desktop nav, language switch) + `MobileBottomNav` (5-item mobile nav, 44px+ targets) + `SiteFooter`
-  - `AreaCard` & `PlaceCard` (explicit `officialCode`, `areaType`, verification badge, last-verified date, translation-fallback indicator)
-- Built routes under `src/app/`:
-  - `/` redirects to `/en`.
-  - `/[locale]` (**Home**): forest hero, Khmer/English search bar submitting to `/[locale]/explore?q=...`, 3 trust pillars, live provinces section from `GET /api/v1/provinces`, planner entry band.
-  - `/[locale]/explore` (**Explore & Search** + `loading.tsx`): URL-persisted `q`, `areaId`, `includeDescendants` (opt-in only), `category`, `interest`, `page`, removable active filter chips, Clear all, pagination, empty/error recovery.
-  - `/[locale]/areas/[areaId]` (**Area detail**): breadcrumbs, official code & type, geography dataset source provenance, child areas, places inside exact area, link to search including sub-areas.
-  - `/[locale]/places/[placeId]` (**Place detail**): breadcrumbs, back link preserving Explore context, explicit translation-fallback & stale banners, opening hours (or "Not confirmed"), exact `DECIMAL` string costs with `USD`/`KHR` + estimated/confirmed + source, coordinates (or "Not confirmed"), verification/sources list, related places.
-  - Honest placeholder pages for `/[locale]/planner`, `/[locale]/stories`, and `/[locale]/saved` so zero primary nav links dead-end.
+### Phase 5 — Bilingual discovery web (committed as `b44076e`)
+- `docs/DESIGN.md` tokens, WCAG 2.2 AA status badges, `en`/`km` i18n dictionaries, resilient typed API client, `SiteHeader` + `MobileBottomNav` + `LanguageSwitcher` + `SiteFooter`, Home, Explore, Area detail, Place detail, honest Planner/Stories/Saved placeholders.
+
+### Phase 6 — Maps and search (provider-agnostic, per ADR-005)
+- Added `maplibre-gl@6.23.1` to `apps/web` and documented `NEXT_PUBLIC_MAP_STYLE_URL` / `NEXT_PUBLIC_MAP_ATTRIBUTION` placeholders in `.env.example`.
+- Extended `packages/contracts` and `packages/validation`:
+  - `BoundingBox`, `ROUTE_MODES`, `RouteEstimateDto` (including `isEstimate`, `isStale`, `source`, `retrievedAt`, `warning`).
+  - `bboxSchema` (strict `minLng,minLat,maxLng,maxLat` bounds & ordering validation) wired into `listPlacesQuerySchema`.
+  - `routeEstimateRequestSchema`.
+- Extended `apps/api`:
+  - `places.service.ts`: viewport `bbox` filtering using `DECIMAL` coordinate comparisons.
+  - `src/modules/routing/`: `RoutingProvider` adapter interface (**ADR-005**), `UnconfiguredRoutingProvider` (never fabricates travel times; returns honest `status: 'unavailable'`), and `POST /api/v1/routing/estimate`.
+  - Unit tests (`tests/routing.test.ts`, `validation.test.ts`) + MySQL integration test verifying `bbox` filtering in `tests/geography-places.integration.test.ts`.
+- Extended `apps/web`:
+  - `src/components/map/place-map.tsx`: lazy-loaded MapLibre adapter with `AttributionControl` (`compact: false`), safe DOM popups (`textContent`, never `innerHTML`), graceful fallback panel when `NEXT_PUBLIC_MAP_STYLE_URL` is unconfigured or tiles fail, and an **accessible keyboard-navigable marker list** alongside the map.
+  - Updated `/[locale]/explore` with `List | Map` toggle preserving all query params (`q`, `areaId`, `includeDescendants`, `category`, `interest`, `bbox`, `page`) and removable `bbox` chip.
+  - Embedded compact `PlaceMap` on `/[locale]/places/[placeId]` when coordinates exist.
+  - Added full `en`/`km` map strings to i18n dictionaries.
 
 ---
 
@@ -59,18 +52,19 @@
 | `pnpm format` / `format:check` | PASS | All matched files formatted |
 | `pnpm lint` | PASS | 0 errors, 0 warnings |
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
-| `pnpm test` (sandboxed) | PASS | `packages/validation` (7/7) + `apps/api` unit tests (22/22; 5 DB integration skipped without `RUN_DB_TESTS=1`) |
-| `pnpm --filter @explore-cambo/web build` (with network) | PASS | Compiled in 13.3s, TS in 3.3s, all 13 routes generated |
-| Live SSR smoke test (`apps/api` + `next start`) | PASS | **10/10** routes verified (`/` 307, `/en` 200, `/km` 200, `/en/explore?q=angkor` 200, `/km/explore` 200, `/en/planner` 200, `/km/stories` 200, `/en/saved` 200, missing area/place friendly recovery 200) |
+| `pnpm test` (sandboxed) | PASS | `packages/validation` (8/8) + `apps/api` unit tests (24/24; 5 DB integration skipped without `RUN_DB_TESTS=1`) |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **29/29** API tests across 7 files (including live MySQL `bbox` filter & routing) |
+| `pnpm --filter @explore-cambo/api build` | PASS | Generated Prisma client + compiled `dist/` |
+| `pnpm --filter @explore-cambo/web build` (with network) | PASS | Compiled in 3.3s, TS in 2.9s, all 13 routes generated |
 
 ---
 
 ## Known limitations / open decisions
 
-1. **Browser responsive & accessibility QA** (Phase 5) is still unchecked — requires a real browser / Playwright visual inspection at `360, 390, 768, 1024, 1440, 1920 px`, native Khmer reader copy review, and keyboard/screen-reader walkthrough.
-2. **Actual MEF 2025 geography dataset file** (Phase 4) has not been downloaded/verified/imported yet — UI currently shows honest empty states until official records are imported.
-3. **Map tile/style & routing provider selection** (**ADR-005**, Phase 6) needs user confirmation (license, attribution, quota, Cambodia coverage) before implementing live map tiles/routing.
-4. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosting fonts for deterministic offline/CI builds.
+1. **Licensed map tile/style & routing providers** (**ADR-005**, Phase 6): needs provider selection (e.g., MapTiler, Protomaps, Stadia Maps, self-hosted tiles; OSRM/Valhalla/OpenRouteService/etc. for routing), Cambodia coverage check, attribution text, and restricted production API keys.
+2. **Actual MEF 2025 geography dataset file** (Phase 4) not yet downloaded/verified/imported.
+3. **Browser responsive & accessibility QA** (Phase 5) not yet executed visually in a browser (`360–1920 px`, keyboard, native Khmer reader review).
+4. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time.
 5. **Password recovery design** (Phase 3) and **backup/restore drill** (Phase 2) remain open.
 6. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated.
 7. **Prisma 8 upgrade prompt**: do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**).
@@ -79,7 +73,13 @@
 
 ## Exact next steps
 
-1. **Phase 6 — Maps and search** (or ask user to pick a MapLibre tile/style provider & routing provider per **ADR-005**):
-   - Option A: Build provider-agnostic `MapLibre` adapter + accessible list/map toggle on Explore (using a clearly attributed configurable `NEXT_PUBLIC_MAP_STYLE_URL` env var; graceful fallback to the place list when unconfigured or offline!).
-   - Option B: Move straight into **Phase 7 — Recommendation and itinerary generation** (pure deterministic, explainable rule-based engine + `POST /api/v1/recommendations`, `POST /api/v1/trips/generate`, CRUD `/api/v1/trips/*` with optimistic concurrency `expectedVersion` and locked/user-edited preservation tests!) while finalizing map provider choice.
-2. Also recommended soon: download & verify the official MEF 2025 geography JSON/CSV and run `geography:import --dry-run` so the web app displays real provinces/khans/districts.
+1. Start **Phase 7 — Recommendation and itinerary generation** (`apps/api`, per **ADR-004**):
+   - Add shared trip/planner contracts & Zod schemas in `packages/contracts` and `packages/validation` (trip duration/days, destinations, traveler count, budget in USD/KHR, interests, pace, transport mode, `expectedVersion` concurrency).
+   - Build deterministic, explainable recommendation & day-by-day itinerary generator (`apps/api/src/modules/recommendations/` + `apps/api/src/modules/trips/`):
+     - Ranks candidate published places by interest match, geography, budget, opening-hour confidence, and verification status.
+     - Returns reasons and explicit warnings for missing hours/costs, stale data, and unconfirmed travel legs (reusing `RoutingService` — never fabricates travel durations!).
+     - Creates exact requested number of `trip_days` (e.g., 3-day input -> exactly 3 days).
+   - Implement authenticated trip persistence & ownership/edit-membership enforcement (`POST /trips`, `POST /trips/generate`, `GET /trips`, `GET/PATCH/DELETE /trips/:tripId`, `POST /trips/:tripId/activities`, `PATCH/DELETE /trips/:tripId/activities/:activityId`, `POST /trips/:tripId/reorder`, `POST /trips/:tripId/days/:dayId/regenerate`) using Prisma transactions and optimistic concurrency (`version` / `409 CONFLICT`).
+   - Guarantee locked (`isLocked`) and manually edited (`isUserEdited`) activities survive day regeneration.
+   - Add unit + live MySQL integration tests covering 3-day generation, locked/user-edited preservation, private trip authorization (`401`/`403`), and concurrent version conflict (`409`).
+2. After Phase 7, build **Phase 8 — Planner editor and budget** (timeline UI + keyboard reorder + USD/KHR expenses & configurable exchange rate).

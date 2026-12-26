@@ -105,6 +105,7 @@ export function fetchPlaces(params: {
   includeDescendants?: boolean;
   category?: string;
   interest?: string;
+  bbox?: string;
   locale: Locale;
   page?: number;
   pageSize?: number;

@@ -64,13 +64,13 @@
 
 ## Phase 6 — Maps and search
 
-- [ ] Choose licensed tile/style provider.
-- [ ] Implement MapLibre adapter.
-- [ ] Add attribution and restricted API keys.
-- [ ] Build viewport and area filters.
-- [ ] Add geocoding only if needed.
-- [ ] Select routing provider and test Cambodia coverage.
-- [ ] Add stale/estimated route labels.
+- [ ] Choose licensed tile/style provider. (User decision needed before production tiles.)
+- [x] Implement MapLibre adapter.
+- [ ] Add attribution and restricted API keys. (AttributionControl wired; restricted production key pending provider selection.)
+- [x] Build viewport and area filters.
+- [ ] Add geocoding only if needed. (Deferred — not required yet.)
+- [ ] Select routing provider and test Cambodia coverage. (Adapter interface + safe unconfigured fallback implemented.)
+- [x] Add stale/estimated route labels.
 
 ## Phase 7 — Recommendation and itinerary generation
 

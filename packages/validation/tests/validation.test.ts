@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bboxSchema,
   coordinatesSchema,
   loginRequestSchema,
   moneyAmountSchema,
   officialCodeSchema,
   paginationQuerySchema,
   registerRequestSchema,
+  routeEstimateRequestSchema,
   updateProfileRequestSchema,
 } from '../src/index.js';
 
@@ -83,5 +85,32 @@ describe('shared validation schemas', () => {
     expect(updateProfileRequestSchema.safeParse({}).success).toBe(false);
     expect(updateProfileRequestSchema.safeParse({ displayName: 'Dara' }).success).toBe(true);
     expect(updateProfileRequestSchema.safeParse({ username: null }).success).toBe(true);
+  });
+
+  it('validates map viewport bbox and routing estimate requests', () => {
+    expect(bboxSchema.parse('103.5,13.0,104.2,13.8')).toEqual({
+      minLng: 103.5,
+      minLat: 13.0,
+      maxLng: 104.2,
+      maxLat: 13.8,
+    });
+    expect(bboxSchema.safeParse('104.2,13.0,103.5,13.8').success).toBe(false);
+    expect(bboxSchema.safeParse('103.5,13.0,104.2').success).toBe(false);
+    expect(bboxSchema.safeParse('200,13.0,201,13.8').success).toBe(false);
+
+    expect(
+      routeEstimateRequestSchema.safeParse({
+        origin: { latitude: 11.5564, longitude: 104.9282 },
+        destination: { latitude: 13.3633, longitude: 103.8564 },
+        mode: 'car',
+      }).success,
+    ).toBe(true);
+    expect(
+      routeEstimateRequestSchema.safeParse({
+        origin: { latitude: 11.5564, longitude: 104.9282 },
+        destination: { latitude: 13.3633, longitude: 103.8564 },
+        mode: 'helicopter',
+      }).success,
+    ).toBe(false);
   });
 });
