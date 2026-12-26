@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-26  
-**Current phase:** Phase 3 — Authentication and users (complete except password recovery design); ready for **Phase 4 — Geography and places**
+**Current phase:** Phase 4 — Geography and places (API/importer/admin CRUD complete; actual MEF 2025 dataset file import pending) — ready for **Phase 5 — Bilingual discovery web**
 
 ---
 
@@ -19,26 +19,30 @@
 ### Phase 2 — Database and domain foundation (committed as `460db01`)
 - Installed Prisma ORM 7 LTS (`7.10.1`) + `@prisma/adapter-mariadb@7.10.1` in `apps/api` (**ADR-007**).
 - Created [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma) (34 domain tables, `utf8mb4_unicode_ci`, `DECIMAL` money/rates/coordinates, string `official_code`, hashed session/share tokens, provenance tables).
-- Reviewed and applied initial migration `20261226142947_init` (**35 tables** including `_prisma_migrations`); idempotent role seed (`traveler`, `moderator`, `admin`) verified twice.
-- Wired live DB health probe into `GET /api/v1/health` (`200 ok / connected`).
+- Reviewed and applied initial migration `20261226142947_init` (**35 tables**); idempotent role seed (`traveler`, `moderator`, `admin`).
+- Wired live DB health probe into `GET /api/v1/health`.
 
-### Phase 3 — Authentication and users
-- Added `cookie-parser@1.4.7`, `express-rate-limit@8.7.6`, and `@types/cookie-parser@1.4.10` in `apps/api` (switched `express-rate-limit` to named export `rateLimit` to eliminate deprecation warning).
+### Phase 3 — Authentication and users (committed as `24d8a2a`)
+- Implemented `crypto.scrypt` password hashing, opaque SHA-256 hashed sessions, HMAC double-submit CSRF protection, `express-rate-limit` (`429 RATE_LIMITED`), `createRequireAuth` / `requireRole`, and DB audit logging.
+- Endpoints: `GET /api/v1/auth/csrf`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PATCH /api/v1/users/me`.
+
+### Phase 4 — Geography and places (API, importer, provenance & admin CRUD)
+- Documented MEF 2025 Cambodia Geographical List (`pd_68e370856a965e00074a5e7b`) column schema (`province_code/kh/en`, `district_code/kh/en`, `commune_code/kh/en`, `village_code/kh/en`). **No fake Cambodia geography or destination facts were seeded into MySQL.**
 - Extended shared packages:
-  - `packages/contracts`: `AuthUserDto`, `CsrfTokenDto`.
-  - `packages/validation`: `normalizedEmailSchema`, `normalizedUsernameSchema`, `passwordSchema` (12–128 chars), `displayNameSchema`, strict `registerRequestSchema`, `loginRequestSchema`, `updateProfileRequestSchema` + unit tests.
-- Implemented security helpers and middleware in `apps/api`:
-  - `src/modules/auth/password.ts`: Node built-in `crypto.scrypt` (`N=16384, r=8, p=1, keylen=64`) with per-user 16-byte random salt, `timingSafeEqual`, and dummy hash check for unknown emails.
-  - `src/modules/auth/session-token.ts`: opaque random tokens (`base64url`), SHA-256 `tokenHash` stored in DB (never raw tokens), 7-day expiry.
-  - `src/middleware/csrf.ts`: HMAC-SHA256 signed double-submit cookie (`ec_csrf`) + `x-csrf-token` header verification with `timingSafeEqual`.
-  - `src/middleware/rate-limit.ts`: `RATE_LIMITED` (`429`) JSON envelope limiters for auth & CSRF endpoints.
-  - `src/middleware/auth.ts`: `createRequireAuth(prisma)` (verifies non-revoked, unexpired session + active user + roles) and `requireRole(...roles)` (`401`/`403`).
-  - `src/shared/audit.ts`: safe DB audit log helper (`auth.registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.logout`, `user.profile_updated`).
-- Implemented modules and routes:
-  - `apps/api/src/modules/auth/` (`GET /api/v1/auth/csrf`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`) with **ADR-008** `HttpOnly`/`SameSite` cookies, session rotation on login/register, generic error messages, and transactional user + `traveler` role creation.
-  - `apps/api/src/modules/users/` (`GET /api/v1/users/me`, `PATCH /api/v1/users/me`) with strict field allowlist and CSRF protection.
-- Mounted auth/users routes in `apps/api/src/app.ts` and `apps/api/src/server.ts`.
-- Added unit tests (`apps/api/tests/security.test.ts`) and live MySQL integration tests (`apps/api/tests/auth.integration.test.ts`, gated on `RUN_DB_TESTS=1`).
+  - `packages/contracts`: `PLACE_STATUSES`, `RIGHTS_STATUSES`, geography/source/verification/category/interest/place/search-suggestion DTOs.
+  - `packages/validation`: strict Zod schemas for geography import/queries, place list/admin queries (`includeDescendants` defaults to `false`), place create/update, opening hours, `DECIMAL`-safe costs, categories, interests, sources, and verifications (requires `sourceId` when `status === 'verified'`).
+- Implemented `apps/api/src/modules/geography/`:
+  - `geography.validator.ts`: validates duplicates, leading-zero string `officialCode`, orphan `parentCode`, parent-child `areaType` rules (both Phnom Penh `capital->khan->sangkat->village` and provincial `province->municipality/district->commune/sangkat->village`), self-parenting, cycles, and topological ordering.
+  - `geography.importer.ts`: repeatable transactional importer supporting `dryRun: true` and audit logging.
+  - `import-cli.ts`: CLI wrapper (`pnpm --filter @explore-cambo/api geography:import <file.json> [--dry-run]`).
+  - `geography.service.ts` + `geography.routes.ts`: `GET /api/v1/provinces`, `GET /api/v1/areas`, `GET /api/v1/areas/:areaId`, `GET /api/v1/areas/:areaId/children` (standardized per `docs/API.md`).
+- Implemented `apps/api/src/modules/places/`:
+  - `places.presenter.ts`: explicit bilingual fallback (`requestedLocale`, `resolvedLocale`, `isTranslationFallback`), verification/freshness computation (180-day freshness window marks old `verified` records as `stale`), exact string `DECIMAL` money formatting (`"5.00"`).
+  - `places.service.ts` + `places.routes.ts`: `GET /api/v1/places`, `GET /api/v1/places/:placeId` (UUID or slug), `GET /api/v1/places/:placeId/related`, `GET /api/v1/search/suggestions`, `GET /api/v1/categories`, `GET /api/v1/interests`. Only `verified`/`stale` places are public; drafts/pending/rejected/archived return `404`.
+- Implemented `apps/api/src/modules/admin/`:
+  - `admin.service.ts` + `admin.routes.ts`: RBAC- & CSRF-protected endpoints under `/api/v1/admin/*` with audit logging (`POST /geography/import`, `GET/POST /places`, `GET/PATCH /places/:placeId`, `POST /categories`, `POST /interests`, `GET/POST /sources`, `POST /verifications`). Enforces provenance gate: places cannot be created or promoted to `verified` without a source-linked `VerificationRecord`.
+- Added env-driven local admin bootstrap script `apps/api/prisma/create-admin.ts` (`pnpm --filter @explore-cambo/api admin:bootstrap`) — reads `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME` from shell env; **no credentials are committed to Git**.
+- Added unit tests (`tests/geography.unit.test.ts`, `tests/places.unit.test.ts`) and live MySQL integration tests (`tests/geography-places.integration.test.ts`, cleans up its own synthetic fixtures).
 
 ---
 
@@ -46,34 +50,33 @@
 
 | Command | Result | Notes |
 |---|---|---|
-| `pnpm format:check` | PASS | All matched files formatted |
+| `pnpm format` / `format:check` | PASS | All matched files formatted |
 | `pnpm lint` | PASS | 0 errors, 0 warnings |
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
-| `pnpm test` (sandboxed) | PASS | `packages/validation` (7/7) + `apps/api` unit tests (12/12; 3 DB integration tests skipped without `RUN_DB_TESTS=1`) |
-| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **15/15** API tests including full MySQL auth/CSRF/rotation/logout/rate-limit lifecycle |
+| `pnpm test` (sandboxed) | PASS | `packages/validation` (7/7) + `apps/api` unit tests (22/22; 5 DB integration tests skipped without `RUN_DB_TESTS=1`) |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **27/27** API tests (6 test files) including full MySQL auth + geography/places/admin RBAC/provenance/fallback/scoped-filter lifecycle |
 | `pnpm --filter @explore-cambo/api build` | PASS | Generated Prisma client + compiled `dist/` |
-
-*(Final re-run after switching `express-rate-limit` to named export `rateLimit` passed 15/15 tests with zero deprecation warnings, plus `pnpm format:check`, `pnpm lint`, and `apps/api` build.)*
 
 ---
 
 ## Known limitations / open decisions
 
-1. **Password recovery design** is still unchecked in Phase 3 (depends on choosing an email provider and reset-token TTL/UX).
-2. **Backup/restore drill** for `explore_cambo` is still unchecked in Phase 2.
-3. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated (newer major available).
-4. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosted fonts in Phase 5.
-5. **Prisma 8 upgrade prompt**: do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**).
-6. **Doc drift**: Blueprint `GET /provinces/:id/districts` vs `docs/API.md` `GET /areas/:areaId/children` — standardize on `GET /areas/:areaId/children` (plus friendly `/provinces` alias if desired) during Phase 4.
+1. **Actual MEF 2025 geography dataset file** has not been downloaded/verified/imported yet — only the importer, validator, CLI, and API are built. Once downloaded and checked for license/area-type accuracy, run `geography:import --dry-run` first.
+2. **Password recovery design** (Phase 3) and **backup/restore drill** (Phase 2) remain open.
+3. **Offline fonts in `apps/web`**: `next/font/google` requires network at build time; consider self-hosted fonts in Phase 5.
+4. **Prisma 8 upgrade prompt**: do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**).
+5. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated (newer major available).
+6. **Doc drift note**: `Explore-Cambo-Blueprint.md` still mentions `GET /provinces/:id/districts`, while the API implements `GET /api/v1/areas/:areaId/children` per `docs/API.md`.
+7. **Security hygiene**: Never commit test admin passwords to Git or docs. Use `ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars with `pnpm --filter @explore-cambo/api admin:bootstrap` locally when manual admin testing is needed.
 
 ---
 
 ## Exact next steps
 
-1. Start **Phase 4 — Geography and places**:
-   - Confirm / acquire the official 2025 Cambodia Geographical List (MEF data portal: `https://data.mef.gov.kh/datasets/pd_68e370856a965e00074a5e7b`) — verify license, columns, leading zeroes, Khmer/English names, and area types.
-   - Build a repeatable geography import validator & CLI importer (`apps/api/src/modules/geography/`) that rejects duplicate codes and invalid parent-child relationships while preserving string `official_code`.
-   - Implement public geography API (`GET /api/v1/provinces`, `GET /api/v1/areas`, `GET /api/v1/areas/:areaId`, `GET /api/v1/areas/:areaId/children`).
-   - Implement places module (`places`, `place_translations`, `categories`, `interests`, `opening_hours`, `place_costs`, provenance `sources` + `verification_records`) + admin CRUD protected by `requireAuth` + `requireRole('admin', 'moderator')` and audit logging.
-   - Add unit + MySQL integration tests for leading zeroes, scoped filters, Khmer/English fallback, and RBAC denial.
-2. After Phase 4, start **Phase 5 — Bilingual discovery web** (`apps/web`).
+1. Start **Phase 5 — Bilingual discovery web** (`apps/web`, reading `.agents/skills/frontend-design/SKILL.md` and `docs/DESIGN.md`):
+   - Set up locale routing (`/[locale]/...` for `en` and `km`), translation dictionaries (no hardcoded UI copy), and an accessible language switcher preserving current route/query.
+   - Add API client helper (`lib/api`) wired to `NEXT_PUBLIC_API_BASE_URL` with typed envelopes from `@explore-cambo/contracts`.
+   - Build responsive navigation header/mobile bottom nav (`Home`, `Explore`, `Trip Planner`, `Travel Stories`, `Saved`), footer, and reusable design-system components (buttons, inputs, badges for verified/estimated/unknown/stale, cards, skeletons, empty/error states).
+   - Build core public pages: Homepage, Explore/Search (preserving query/filters & `includeDescendants` control), Area detail (provinces/districts/children), and Place detail (overview, practical info with source/verification/last-verified date, opening hours, costs in explicit currency, fallback indicator when translation falls back, related places).
+   - Verify Khmer typography/line-height/wrapping, keyboard navigation, WCAG 2.2 AA contrast, responsive widths (360–1920 px), loading/empty/error states, and `pnpm typecheck` + `pnpm lint` + `pnpm build`.
+2. In parallel whenever ready: download and verify the official MEF 2025 geography dataset file and import it via `geography:import`.

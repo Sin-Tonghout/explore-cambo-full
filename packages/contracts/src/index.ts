@@ -28,6 +28,19 @@ export type AreaType = (typeof AREA_TYPES)[number];
 export const USER_ROLES = ['traveler', 'moderator', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const PLACE_STATUSES = [
+  'draft',
+  'pending_review',
+  'verified',
+  'stale',
+  'rejected',
+  'archived',
+] as const;
+export type PlaceStatus = (typeof PLACE_STATUSES)[number];
+
+export const RIGHTS_STATUSES = ['cleared', 'pending_review', 'restricted', 'withdrawn'] as const;
+export type RightsStatus = (typeof RIGHTS_STATUSES)[number];
+
 export const API_ERROR_CODES = [
   'BAD_REQUEST',
   'VALIDATION_ERROR',
@@ -96,4 +109,154 @@ export interface AuthUserDto {
 
 export interface CsrfTokenDto {
   csrfToken: string;
+}
+
+export interface GeographySourceDto {
+  id: string;
+  versionLabel: string;
+  publisher: string;
+  title: string;
+  sourceUrl: string | null;
+  license: string | null;
+  publishedAt: string | null;
+  effectiveFrom: string | null;
+  importedAt: string;
+}
+
+export interface AdministrativeAreaSummaryDto {
+  id: string;
+  officialCode: string;
+  nameEn: string;
+  nameKm: string;
+  areaType: AreaType;
+  parentId: string | null;
+  isActive: boolean;
+}
+
+export interface AdministrativeAreaDetailDto extends AdministrativeAreaSummaryDto {
+  parent: AdministrativeAreaSummaryDto | null;
+  childrenCount: number;
+  source: GeographySourceDto;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+}
+
+export interface GeographyImportIssue {
+  officialCode?: string;
+  field?: string;
+  message: string;
+}
+
+export interface GeographyImportSummaryDto {
+  dryRun: boolean;
+  versionLabel: string;
+  totalReceived: number;
+  createdCount: number;
+  updatedCount: number;
+}
+
+export interface SourceDto {
+  id: string;
+  publisher: string;
+  title: string;
+  sourceUrl: string | null;
+  sourceType: string;
+  accessedAt: string;
+}
+
+export interface VerificationRecordDto {
+  id: string;
+  entityType: string;
+  entityId: string;
+  status: VerificationStatus;
+  verifiedAt: string | null;
+  notes: string | null;
+  source: SourceDto | null;
+}
+
+export interface CategoryDto {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameKm: string;
+  parentId: string | null;
+  isActive: boolean;
+}
+
+export interface InterestDto {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameKm: string;
+}
+
+export interface PlaceTranslationDto {
+  locale: Locale;
+  name: string;
+  shortDescription: string | null;
+  description: string | null;
+  history: string | null;
+  accessibilityNotes: string | null;
+}
+
+export interface OpeningHourDto {
+  id: string;
+  weekday: number;
+  opensAt: string | null;
+  closesAt: string | null;
+  isClosed: boolean;
+  validFrom: string | null;
+  validTo: string | null;
+  source: SourceDto | null;
+}
+
+export interface PlaceCostDto {
+  id: string;
+  costType: string;
+  amount: string;
+  currency: Currency;
+  isEstimate: boolean;
+  notes: string | null;
+  source: SourceDto | null;
+}
+
+export interface PlaceSummaryDto {
+  id: string;
+  slug: string;
+  status: PlaceStatus;
+  verificationStatus: VerificationStatus;
+  lastVerifiedAt: string | null;
+  area: AdministrativeAreaSummaryDto;
+  requestedLocale: Locale;
+  resolvedLocale: Locale;
+  isTranslationFallback: boolean;
+  name: string;
+  shortDescription: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  categories: CategoryDto[];
+  interests: InterestDto[];
+}
+
+export interface PlaceDetailDto extends PlaceSummaryDto {
+  description: string | null;
+  history: string | null;
+  accessibilityNotes: string | null;
+  translations: PlaceTranslationDto[];
+  openingHours: OpeningHourDto[];
+  costs: PlaceCostDto[];
+  verifications: VerificationRecordDto[];
+  areaBreadcrumbs: AdministrativeAreaSummaryDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SearchSuggestionDto {
+  type: 'place' | 'area';
+  id: string;
+  slug?: string;
+  officialCode?: string;
+  areaType?: AreaType;
+  label: string;
+  secondaryLabel: string | null;
 }

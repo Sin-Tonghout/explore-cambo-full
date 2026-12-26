@@ -44,13 +44,13 @@
 
 ## Phase 4 — Geography and places
 
-- [ ] Acquire latest official geography dataset.
-- [ ] Verify license, schema, codes, names, and hierarchy.
-- [ ] Build import validator and repeatable import.
-- [ ] Add geography API.
-- [ ] Build place/category/translation schema.
-- [ ] Build admin place CRUD and review states.
-- [ ] Add provenance and freshness display.
+- [ ] Acquire latest official geography dataset. (MEF 2025 schema documented; downloadable file not yet acquired.)
+- [ ] Verify license, schema, codes, names, and hierarchy. (Run against downloaded MEF 2025 file before importing.)
+- [x] Build import validator and repeatable import.
+- [x] Add geography API.
+- [x] Build place/category/translation schema.
+- [x] Build admin place CRUD and review states.
+- [ ] Add provenance and freshness display. (API provenance/freshness payloads complete; web UI display pending Phase 5.)
 
 ## Phase 5 — Bilingual discovery web
 
