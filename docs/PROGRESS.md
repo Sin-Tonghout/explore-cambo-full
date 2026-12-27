@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-27  
-**Current phase:** Core platform (Phases 0–10) + Phase 12 automated hardening complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
+**Current phase:** Core platform (Phases 0–10), Phase 12 automated hardening, and Track B Admin/Planner UI polish complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
 
 ---
 
@@ -33,6 +33,11 @@
   - Confirmed all bilingual web routes return expected status/content with no `x-powered-by`: `/`, `/en`, `/km`, `/en/explore?q=angkor&view=map`, `/km/explore?view=map`, `/en/planner`, `/km/planner`, `/en/saved`, `/km/saved`, `/en/stories`, `/km/stories`, `/en/admin`, `/km/admin`, `/en/shared/invalid-...`, `/en/areas/000...`, `/en/places/does-not-exist`.
 - **Documentation sync:** Rewrote [docs/API.md](API.md) so every implemented `/api/v1` endpoint, envelope, status code, auth/CSRF rule, and RBAC boundary matches the actual codebase.
 
+### Track B — Admin & Planner UI Polish
+- **Bilingual i18n parity:** Added `en` and `km` keys for Geography JSON import, Place creation & localized table headers, and Planner day-regeneration preview modal in [types.ts](../apps/web/src/lib/i18n/dictionaries/types.ts), [en.ts](../apps/web/src/lib/i18n/dictionaries/en.ts), and [km.ts](../apps/web/src/lib/i18n/dictionaries/km.ts).
+- **Admin client & workspace:** Added `listAreas`, `importGeography`, and `createPlace` to [admin-client.ts](../apps/web/src/lib/api/admin-client.ts); added the admin-only **Geography** JSON import tab (dry-run validation + apply, inline JSON/payload error alerts, result summary) and the **Create draft/pending place** form (honest provenance — no direct `verified` status option, bilingual name/summary fields, empty-areas guidance) in [admin-workspace.tsx](../apps/web/src/components/admin/admin-workspace.tsx).
+- **Planner day-regeneration preview modal:** Added an accessible `role="dialog"` confirmation modal (`aria-modal="true"`, `aria-labelledby`, Escape-to-close, focus entry & return) partitioning **Protected (`isLocked` / `isUserEdited`)** vs **Replaceable** stops before invoking `regenerateDay` in [planner-workspace.tsx](../apps/web/src/components/planner/planner-workspace.tsx).
+
 ---
 
 ## Verification results (exact commands run)
@@ -43,11 +48,13 @@
 | `pnpm audit --prod` | PASS | `No known vulnerabilities found` |
 | `pnpm audit` (after overrides) | PASS | `No known vulnerabilities found` |
 | Live API + SSR smoke script | PASS | All security-header, anon-`401`, and 16 bilingual route probes passed |
-| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **42/42** tests across 12 files (post-override verification) |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **42/42** tests across 12 files (post-override verification; API unchanged in Track B) |
 | `prisma migrate status` | PASS | `Database schema is up to date!` |
-| `pnpm format:check` | PASS | All matched files formatted |
+| `pnpm format` | PASS | Formatted `admin-workspace.tsx`, `en.ts`, and `km.ts` |
 | `pnpm lint` | PASS | 0 errors, 0 warnings |
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
+| `pnpm test` | PASS | `packages/validation` `10/10`, `apps/api` unit `31/31` (`11` DB integration tests skipped without `RUN_DB_TESTS=1`) |
+| `pnpm --filter @explore-cambo/web build` | PASS | Next.js `16.5.3` compiled & generated `15/15` static/SSG pages |
 
 ---
 
@@ -63,8 +70,8 @@
    - Visual responsive walkthrough (`360, 390, 768, 1024, 1440, 1920 px`) and native Khmer reader typography review.
    - Low-bandwidth performance testing and real content freshness audit once places are loaded.
 4. **Optional UI polish left unchecked:**
-   - Admin web UI forms for geography import and place/translation create/edit.
-   - Planner day-marker map sync and pre-apply day regeneration diff preview modal.
+   - Admin web UI **edit** form for existing places/translations and attaching source-linked verification records (create draft/pending form and geography JSON import tab are complete).
+   - Planner day-marker map sync (once real coordinates and map tiles are configured).
    - Self-hosted fonts in `apps/web` for fully offline/deterministic Next.js builds.
 5. **Phase 11 — Mobile (Expo / React Native):** Ready to start only after the user approves API contract stability and completes web QA (**ADR-001**).
 6. **Maintenance note:** Do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**); `eslint@9.39.5` shows a deprecation notice (revisit when `typescript-eslint` supports ESLint 10 cleanly).

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -16,6 +16,7 @@ import {
   Trash2,
   Unlock,
   Wallet,
+  X,
 } from 'lucide-react';
 import type {
   AdministrativeAreaSummaryDto,
@@ -56,6 +57,9 @@ export function PlannerWorkspace({
   const [copiedShare, setCopiedShare] = useState(false);
   const [conflictActive, setConflictActive] = useState(false);
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
+  const [showRegenPreview, setShowRegenPreview] = useState(false);
+  const regenTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const regenCancelRef = useRef<HTMLButtonElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -163,6 +167,21 @@ export function PlannerWorkspace({
       active = false;
     };
   }, []);
+
+  const closeRegenPreview = useCallback(() => {
+    setShowRegenPreview(false);
+    regenTriggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!showRegenPreview) return;
+    regenCancelRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeRegenPreview();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showRegenPreview, closeRegenPreview]);
 
   const handleMutationError = (res: { status: number; code: string; message: string }) => {
     if (res.status === 409) {
@@ -332,6 +351,7 @@ export function PlannerWorkspace({
 
   const handleRegenerateDay = async () => {
     if (!activeTrip || !selectedDayId) return;
+    setShowRegenPreview(false);
     setBusy(true);
     const res = await plannerClient.regenerateDay(activeTrip.id, selectedDayId, {
       expectedVersion: activeTrip.version,
@@ -893,9 +913,10 @@ export function PlannerWorkspace({
                     </div>
                     {canEdit && activeTrip.destinations.length > 0 ? (
                       <button
+                        ref={regenTriggerRef}
                         type="button"
                         disabled={busy}
-                        onClick={handleRegenerateDay}
+                        onClick={() => setShowRegenPreview(true)}
                         className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-primary bg-surface px-3 text-xs font-semibold text-primary hover:bg-surface-subtle"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1380,6 +1401,122 @@ export function PlannerWorkspace({
           )}
         </div>
       </div>
+
+      {/* Day regeneration preview dialog */}
+      {showRegenPreview && activeDay ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"
+          onClick={closeRegenPreview}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="regen-preview-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg space-y-5 rounded-md border border-border bg-surface p-6 text-foreground shadow-lg"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h2 id="regen-preview-title" className="text-lg font-semibold text-primary">
+                  {dictionary.planner.regenPreviewTitle} ({dictionary.planner.dayLabel}{' '}
+                  {activeDay.dayNumber})
+                </h2>
+                <p className="text-sm text-muted">{dictionary.planner.regenPreviewBody}</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeRegenPreview}
+                aria-label={dictionary.planner.cancelButton}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-background text-foreground hover:bg-surface-subtle"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {(() => {
+              const protectedActs = activeDay.activities.filter(
+                (a) => a.isLocked || a.isUserEdited,
+              );
+              const replaceableActs = activeDay.activities.filter(
+                (a) => !a.isLocked && !a.isUserEdited,
+              );
+              return (
+                <div className="space-y-4 text-sm">
+                  <div className="space-y-2 rounded-sm border border-verified-border bg-verified-bg p-3">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-verified-fg">
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {dictionary.planner.regenProtectedHeading} ({protectedActs.length})
+                      </span>
+                    </h3>
+                    {protectedActs.length === 0 ? (
+                      <p className="text-xs text-muted">{dictionary.planner.regenNoneProtected}</p>
+                    ) : (
+                      <ul className="space-y-1 text-xs text-foreground">
+                        {protectedActs.map((act) => (
+                          <li key={act.id} className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{act.titleSnapshot}</span>
+                            {act.isLocked ? (
+                              <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-verified-fg">
+                                {dictionary.planner.lockedBadge}
+                              </span>
+                            ) : null}
+                            {act.isUserEdited ? (
+                              <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-estimated-fg">
+                                {dictionary.planner.editedBadge}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 rounded-sm border border-estimated-border bg-estimated-bg p-3">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-estimated-fg">
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {dictionary.planner.regenReplaceableHeading} ({replaceableActs.length})
+                      </span>
+                    </h3>
+                    {replaceableActs.length === 0 ? (
+                      <p className="text-xs text-muted">
+                        {dictionary.planner.regenNoneReplaceable}
+                      </p>
+                    ) : (
+                      <ul className="list-inside list-disc space-y-1 text-xs text-foreground">
+                        {replaceableActs.map((act) => (
+                          <li key={act.id}>{act.titleSnapshot}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+              <button
+                ref={regenCancelRef}
+                type="button"
+                onClick={closeRegenPreview}
+                className="min-h-10 rounded-sm border border-border-strong bg-surface px-4 text-xs font-semibold text-foreground hover:bg-surface-subtle"
+              >
+                {dictionary.planner.cancelButton}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRegenerateDay}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-sm bg-primary px-4 text-xs font-semibold text-surface hover:bg-primary-hover disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dictionary.planner.regenConfirmButton}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

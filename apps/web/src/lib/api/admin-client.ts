@@ -3,12 +3,16 @@
 import type {
   AdminOverviewDto,
   AdminUserDto,
+  AdministrativeAreaSummaryDto,
   ApiErrorResponse,
   ApiSuccessResponse,
   AuditLogDto,
   CsrfTokenDto,
+  GeographyImportSummaryDto,
+  Locale,
   MediaAssetDto,
   ModerationStatus,
+  PlaceDetailDto,
   PlaceSubmissionDto,
   PlaceSummaryDto,
   ReportDto,
@@ -84,9 +88,33 @@ async function req<T>(
   }
 }
 
+export interface CreatePlaceClientInput {
+  slug: string;
+  areaId: string;
+  status: 'draft' | 'pending_review';
+  translations: Array<{
+    locale: Locale;
+    name: string;
+    shortDescription?: string | null;
+  }>;
+}
+
 export const adminClient = {
   getOverview: () => req<AdminOverviewDto>('/admin/overview'),
+  listAreas: () => req<AdministrativeAreaSummaryDto[]>('/areas?pageSize=100'),
+  importGeography: (payload: Record<string, unknown>) =>
+    req<GeographyImportSummaryDto>('/admin/geography/import', {
+      method: 'POST',
+      csrf: true,
+      body: payload,
+    }),
   listPlaces: () => req<PlaceSummaryDto[]>('/admin/places?pageSize=50'),
+  createPlace: (input: CreatePlaceClientInput) =>
+    req<PlaceDetailDto>('/admin/places', {
+      method: 'POST',
+      csrf: true,
+      body: input,
+    }),
   listPendingReviews: () =>
     req<ReviewDto[]>('/admin/moderation/reviews?status=pending&pageSize=50'),
   moderateReview: (id: string, status: ModerationStatus) =>

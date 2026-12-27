@@ -89,7 +89,7 @@
 - [x] Keyboard-accessible reorder.
 - [ ] Map synchronization. (Explore map adapter ready; planner day-marker sync pending real map provider/coords.)
 - [x] Add/move/remove/replace activities. (Add/move/remove/lock implemented; one-click replace shortcut optional.)
-- [ ] Day regeneration preview. (Server-side preservation & UI hint implemented; pre-apply diff preview modal pending.)
+- [x] Day regeneration preview. (Accessible modal previews protected `isLocked`/`isUserEdited` vs replaceable stops before calling `regenerateDay`, with Escape-to-close and focus return.)
 - [x] USD/KHR expense model.
 - [x] Exchange-rate source/date management.
 - [x] Budget recalculation tests.
@@ -107,8 +107,8 @@
 ## Phase 10 — Admin and moderation
 
 - [x] Dashboard.
-- [ ] Geography management. (API validator/importer/CLI built; web UI import screen pending.)
-- [ ] Place and translation management. (API CRUD + admin table built; web UI create/edit form pending.)
+- [x] Geography management. (API validator/importer/CLI + admin-only web UI JSON import tab with dry-run and apply built.)
+- [ ] Place and translation management. (API CRUD, admin table, and bilingual web UI create draft/pending form built; web UI edit form pending.)
 - [x] Media and rights management. (Metadata & clearance gate + UI built; binary object-storage uploads deferred to Phase 13.)
 - [x] User/role management.
 - [x] Moderation queues.
