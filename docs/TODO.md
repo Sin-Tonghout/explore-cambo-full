@@ -108,7 +108,7 @@
 
 - [x] Dashboard.
 - [x] Geography management. (API validator/importer/CLI + admin-only web UI JSON import tab with dry-run and apply built.)
-- [ ] Place and translation management. (API CRUD, admin table, and bilingual web UI create draft/pending form built; web UI edit form pending.)
+- [x] Place and translation management. (API CRUD + modular bilingual `AdminPlacesPanel` supporting create draft/pending, edit slug/area/status/coordinates/full EN+KM translations, source registration, and verification-record attachment.)
 - [x] Media and rights management. (Metadata & clearance gate + UI built; binary object-storage uploads deferred to Phase 13.)
 - [x] User/role management.
 - [x] Moderation queues.

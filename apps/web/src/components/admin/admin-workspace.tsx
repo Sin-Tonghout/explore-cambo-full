@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { LogOut, MapPin, Plus, RefreshCw, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { LogOut, MapPin, RefreshCw, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
 import type {
   AdminOverviewDto,
   AdminUserDto,
@@ -14,6 +14,7 @@ import type {
   PlaceSummaryDto,
   ReportDto,
   ReviewDto,
+  SourceDto,
   StoryDetailDto,
   UserRole,
 } from '@explore-cambo/contracts';
@@ -22,7 +23,7 @@ import { formatLocaleDate, type Locale } from '@/lib/i18n/config';
 import { adminClient } from '@/lib/api/admin-client';
 import { authClient } from '@/lib/api/planner-client';
 import { AuthPanel } from '@/components/auth/auth-panel';
-import { VerificationBadge } from '@/components/ui/verification-badge';
+import { AdminPlacesPanel } from '@/components/admin/admin-places-panel';
 
 type AdminTab = 'overview' | 'geography' | 'places' | 'moderation' | 'media' | 'users' | 'audit';
 
@@ -33,6 +34,7 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
   const [overview, setOverview] = useState<AdminOverviewDto | null>(null);
   const [areas, setAreas] = useState<AdministrativeAreaSummaryDto[]>([]);
   const [places, setPlaces] = useState<PlaceSummaryDto[]>([]);
+  const [sources, setSources] = useState<SourceDto[]>([]);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [stories, setStories] = useState<StoryDetailDto[]>([]);
   const [submissions, setSubmissions] = useState<PlaceSubmissionDto[]>([]);
@@ -49,15 +51,6 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
   const [geoError, setGeoError] = useState<string | null>(null);
   const [geoResult, setGeoResult] = useState<GeographyImportSummaryDto | null>(null);
 
-  // Create draft/pending place form state (moderator + admin)
-  const [placeSlug, setPlaceSlug] = useState('');
-  const [placeAreaId, setPlaceAreaId] = useState('');
-  const [placeNameEn, setPlaceNameEn] = useState('');
-  const [placeNameKm, setPlaceNameKm] = useState('');
-  const [placeShortDescEn, setPlaceShortDescEn] = useState('');
-  const [placeShortDescKm, setPlaceShortDescKm] = useState('');
-  const [placeStatus, setPlaceStatus] = useState<'draft' | 'pending_review'>('draft');
-
   const isAdmin = Boolean(user?.roles.includes('admin'));
   const isStaff = Boolean(user?.roles.includes('admin') || user?.roles.includes('moderator'));
 
@@ -70,10 +63,11 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
     const staff = currentUser.roles.includes('admin') || currentUser.roles.includes('moderator');
     if (!staff) return;
 
-    const [ov, ar, pl, rev, st, sub, rep, med] = await Promise.all([
+    const [ov, ar, pl, src, rev, st, sub, rep, med] = await Promise.all([
       adminClient.getOverview(),
       adminClient.listAreas(),
       adminClient.listPlaces(),
+      adminClient.listSources(),
       adminClient.listPendingReviews(),
       adminClient.listPendingStories(),
       adminClient.listPendingSubmissions(),
@@ -82,13 +76,9 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
     ]);
 
     if (ov.ok) setOverview(ov.data);
-    if (ar.ok) {
-      setAreas(ar.data);
-      setPlaceAreaId((prev) =>
-        prev && ar.data.some((a) => a.id === prev) ? prev : (ar.data[0]?.id ?? ''),
-      );
-    }
+    if (ar.ok) setAreas(ar.data);
     if (pl.ok) setPlaces(pl.data);
+    if (src.ok) setSources(src.data);
     if (rev.ok) setReviews(rev.data);
     if (st.ok) setStories(st.data);
     if (sub.ok) setSubmissions(sub.data);
@@ -213,55 +203,6 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
       flashNotice(dictionary.admin.actionDoneNotice);
       await loadAll(user);
     }
-  };
-
-  const handleCreatePlace = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!placeAreaId || !placeSlug.trim() || !placeNameEn.trim()) return;
-
-    const translations: Array<{
-      locale: 'en' | 'km';
-      name: string;
-      shortDescription?: string | null;
-    }> = [
-      {
-        locale: 'en',
-        name: placeNameEn.trim(),
-        shortDescription: placeShortDescEn.trim() || null,
-      },
-    ];
-
-    if (placeNameKm.trim()) {
-      translations.push({
-        locale: 'km',
-        name: placeNameKm.trim(),
-        shortDescription: placeShortDescKm.trim() || null,
-      });
-    }
-
-    setBusy(true);
-    setError(null);
-    const res = await adminClient.createPlace({
-      slug: placeSlug.trim().toLowerCase(),
-      areaId: placeAreaId,
-      status: placeStatus,
-      translations,
-    });
-    setBusy(false);
-
-    if (!res.ok) {
-      setError(res.message);
-      return;
-    }
-
-    setPlaceSlug('');
-    setPlaceNameEn('');
-    setPlaceNameKm('');
-    setPlaceShortDescEn('');
-    setPlaceShortDescKm('');
-    setPlaceStatus('draft');
-    flashNotice(dictionary.admin.placeCreatedNotice);
-    await loadAll(user);
   };
 
   const handleAction = async (fn: () => Promise<{ ok: boolean; message?: string }>) => {
@@ -458,173 +399,18 @@ export function AdminWorkspace({ locale, dictionary }: { locale: Locale; diction
 
       {/* Places */}
       {activeTab === 'places' ? (
-        <div className="space-y-6">
-          <section className="space-y-4 rounded-md border border-border bg-surface p-6">
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold text-primary">
-                {dictionary.admin.createPlaceHeading}
-              </h2>
-              <p className="text-xs text-muted">{dictionary.admin.placeProvenanceHint}</p>
-            </div>
-
-            {areas.length === 0 ? (
-              <p className="rounded-sm border border-border bg-background p-4 text-sm text-muted">
-                {dictionary.admin.noAreasNote}
-              </p>
-            ) : (
-              <form onSubmit={handleCreatePlace} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-slug" className="block text-xs font-semibold">
-                      {dictionary.admin.placeSlugLabel}
-                    </label>
-                    <input
-                      id="admin-place-slug"
-                      type="text"
-                      required
-                      value={placeSlug}
-                      onChange={(e) => setPlaceSlug(e.target.value)}
-                      placeholder={dictionary.admin.placeSlugPlaceholder}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 font-mono text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-area" className="block text-xs font-semibold">
-                      {dictionary.admin.placeAreaLabel}
-                    </label>
-                    <select
-                      id="admin-place-area"
-                      required
-                      value={placeAreaId}
-                      onChange={(e) => setPlaceAreaId(e.target.value)}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    >
-                      {areas.map((area) => (
-                        <option key={area.id} value={area.id}>
-                          {locale === 'km' ? area.nameKm : area.nameEn} ({area.officialCode})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-status" className="block text-xs font-semibold">
-                      {dictionary.admin.placeStatusLabel}
-                    </label>
-                    <select
-                      id="admin-place-status"
-                      value={placeStatus}
-                      onChange={(e) => setPlaceStatus(e.target.value as 'draft' | 'pending_review')}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    >
-                      <option value="draft">{dictionary.admin.placeStatusDraft}</option>
-                      <option value="pending_review">{dictionary.admin.placeStatusPending}</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-name-en" className="block text-xs font-semibold">
-                      {dictionary.admin.placeNameEnLabel}
-                    </label>
-                    <input
-                      id="admin-place-name-en"
-                      type="text"
-                      required
-                      value={placeNameEn}
-                      onChange={(e) => setPlaceNameEn(e.target.value)}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-name-km" className="block text-xs font-semibold">
-                      {dictionary.admin.placeNameKmLabel}
-                    </label>
-                    <input
-                      id="admin-place-name-km"
-                      type="text"
-                      value={placeNameKm}
-                      onChange={(e) => setPlaceNameKm(e.target.value)}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-desc-en" className="block text-xs font-semibold">
-                      {dictionary.admin.placeShortDescEnLabel}
-                    </label>
-                    <input
-                      id="admin-place-desc-en"
-                      type="text"
-                      maxLength={500}
-                      value={placeShortDescEn}
-                      onChange={(e) => setPlaceShortDescEn(e.target.value)}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="admin-place-desc-km" className="block text-xs font-semibold">
-                      {dictionary.admin.placeShortDescKmLabel}
-                    </label>
-                    <input
-                      id="admin-place-desc-km"
-                      type="text"
-                      maxLength={500}
-                      value={placeShortDescKm}
-                      onChange={(e) => setPlaceShortDescKm(e.target.value)}
-                      className="min-h-10 w-full rounded-sm border border-border-strong bg-background px-3 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-sm bg-primary px-4 text-xs font-semibold text-surface hover:bg-primary-hover disabled:opacity-50"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{dictionary.admin.createPlaceButton}</span>
-                </button>
-              </form>
-            )}
-          </section>
-
-          <section className="overflow-x-auto rounded-md border border-border bg-surface">
-            {places.length === 0 ? (
-              <p className="p-6 text-sm text-muted">{dictionary.admin.noItemsNote}</p>
-            ) : (
-              <table className="w-full min-w-[600px] divide-y divide-border text-left text-sm">
-                <thead className="bg-surface-subtle text-xs font-semibold uppercase text-muted">
-                  <tr>
-                    <th className="px-4 py-3">{dictionary.admin.placeTableColName}</th>
-                    <th className="px-4 py-3">{dictionary.admin.placeTableColArea}</th>
-                    <th className="px-4 py-3">{dictionary.admin.placeTableColStatus}</th>
-                    <th className="px-4 py-3">{dictionary.admin.placeTableColVerification}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {places.map((place) => (
-                    <tr key={place.id}>
-                      <td className="px-4 py-3 font-medium text-foreground">{place.name}</td>
-                      <td className="px-4 py-3 text-muted">
-                        {locale === 'km' ? place.area.nameKm : place.area.nameEn}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">{place.status}</td>
-                      <td className="px-4 py-3">
-                        <VerificationBadge
-                          status={place.verificationStatus}
-                          dictionary={dictionary}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
+        <AdminPlacesPanel
+          locale={locale}
+          dictionary={dictionary}
+          areas={areas}
+          places={places}
+          sources={sources}
+          busy={busy}
+          setBusy={setBusy}
+          onNotice={flashNotice}
+          onError={setError}
+          onRefresh={() => loadAll(user)}
+        />
       ) : null}
 
       {/* Moderation */}

@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-27  
-**Current phase:** Core platform (Phases 0–10), Phase 12 automated hardening, and Track B Admin/Planner UI polish complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
+**Current phase:** Core platform (Phases 0–10 complete), Phase 12 automated hardening, and Track B Admin/Planner UI polish complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
 
 ---
 
@@ -37,6 +37,7 @@
 - **Bilingual i18n parity:** Added `en` and `km` keys for Geography JSON import, Place creation & localized table headers, and Planner day-regeneration preview modal in [types.ts](../apps/web/src/lib/i18n/dictionaries/types.ts), [en.ts](../apps/web/src/lib/i18n/dictionaries/en.ts), and [km.ts](../apps/web/src/lib/i18n/dictionaries/km.ts).
 - **Admin client & workspace:** Added `listAreas`, `importGeography`, and `createPlace` to [admin-client.ts](../apps/web/src/lib/api/admin-client.ts); added the admin-only **Geography** JSON import tab (dry-run validation + apply, inline JSON/payload error alerts, result summary) and the **Create draft/pending place** form (honest provenance — no direct `verified` status option, bilingual name/summary fields, empty-areas guidance) in [admin-workspace.tsx](../apps/web/src/components/admin/admin-workspace.tsx).
 - **Planner day-regeneration preview modal:** Added an accessible `role="dialog"` confirmation modal (`aria-modal="true"`, `aria-labelledby`, Escape-to-close, focus entry & return) partitioning **Protected (`isLocked` / `isUserEdited`)** vs **Replaceable** stops before invoking `regenerateDay` in [planner-workspace.tsx](../apps/web/src/components/planner/planner-workspace.tsx).
+- **Admin place & translation editor + provenance workflow (closes Phase 10):** Extracted [admin-places-panel.tsx](../apps/web/src/components/admin/admin-places-panel.tsx) from [admin-workspace.tsx](../apps/web/src/components/admin/admin-workspace.tsx) and added `getPlace`, `updatePlace`, `listSources`, `createSource`, and `createVerification` in [admin-client.ts](../apps/web/src/lib/api/admin-client.ts) with full `en`/`km` dictionary parity. Supports editing slug, area, workflow status, paired lat/lng coordinates, full EN/KM translations (`name`, `shortDescription`, `description`, `history`, `accessibilityNotes`), registering sources, and attaching verification records.
 
 ---
 
@@ -70,7 +71,6 @@
    - Visual responsive walkthrough (`360, 390, 768, 1024, 1440, 1920 px`) and native Khmer reader typography review.
    - Low-bandwidth performance testing and real content freshness audit once places are loaded.
 4. **Optional UI polish left unchecked:**
-   - Admin web UI **edit** form for existing places/translations and attaching source-linked verification records (create draft/pending form and geography JSON import tab are complete).
    - Planner day-marker map sync (once real coordinates and map tiles are configured).
    - Self-hosted fonts in `apps/web` for fully offline/deterministic Next.js builds.
 5. **Phase 11 — Mobile (Expo / React Native):** Ready to start only after the user approves API contract stability and completes web QA (**ADR-001**).

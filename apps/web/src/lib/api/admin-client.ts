@@ -13,14 +13,18 @@ import type {
   MediaAssetDto,
   ModerationStatus,
   PlaceDetailDto,
+  PlaceStatus,
   PlaceSubmissionDto,
   PlaceSummaryDto,
   ReportDto,
   ReportStatus,
   ReviewDto,
   RightsStatus,
+  SourceDto,
   StoryDetailDto,
   UserRole,
+  VerificationRecordDto,
+  VerificationStatus,
 } from '@explore-cambo/contracts';
 
 const API_BASE_URL = (
@@ -88,15 +92,46 @@ async function req<T>(
   }
 }
 
+export interface PlaceTranslationClientInput {
+  locale: Locale;
+  name: string;
+  shortDescription?: string | null;
+  description?: string | null;
+  history?: string | null;
+  accessibilityNotes?: string | null;
+}
+
 export interface CreatePlaceClientInput {
   slug: string;
   areaId: string;
   status: 'draft' | 'pending_review';
-  translations: Array<{
-    locale: Locale;
-    name: string;
-    shortDescription?: string | null;
-  }>;
+  translations: PlaceTranslationClientInput[];
+}
+
+export interface UpdatePlaceClientInput {
+  slug?: string;
+  areaId?: string;
+  status?: PlaceStatus;
+  latitude?: number | null;
+  longitude?: number | null;
+  translations?: PlaceTranslationClientInput[];
+}
+
+export interface CreateSourceClientInput {
+  publisher: string;
+  title: string;
+  sourceUrl?: string | null;
+  sourceType: string;
+  accessedAt: string;
+}
+
+export interface CreateVerificationClientInput {
+  entityType: 'place' | 'opening_hour' | 'place_cost' | 'administrative_area';
+  entityId: string;
+  sourceId?: string | null;
+  status: VerificationStatus;
+  verifiedAt?: string | null;
+  notes?: string | null;
 }
 
 export const adminClient = {
@@ -109,8 +144,29 @@ export const adminClient = {
       body: payload,
     }),
   listPlaces: () => req<PlaceSummaryDto[]>('/admin/places?pageSize=50'),
+  getPlace: (placeId: string) =>
+    req<PlaceDetailDto>(`/admin/places/${encodeURIComponent(placeId)}`),
   createPlace: (input: CreatePlaceClientInput) =>
     req<PlaceDetailDto>('/admin/places', {
+      method: 'POST',
+      csrf: true,
+      body: input,
+    }),
+  updatePlace: (placeId: string, input: UpdatePlaceClientInput) =>
+    req<PlaceDetailDto>(`/admin/places/${encodeURIComponent(placeId)}`, {
+      method: 'PATCH',
+      csrf: true,
+      body: input,
+    }),
+  listSources: () => req<SourceDto[]>('/admin/sources'),
+  createSource: (input: CreateSourceClientInput) =>
+    req<SourceDto>('/admin/sources', {
+      method: 'POST',
+      csrf: true,
+      body: input,
+    }),
+  createVerification: (input: CreateVerificationClientInput) =>
+    req<VerificationRecordDto>('/admin/verifications', {
       method: 'POST',
       csrf: true,
       body: input,
