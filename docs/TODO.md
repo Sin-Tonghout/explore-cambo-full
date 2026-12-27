@@ -85,15 +85,15 @@
 
 ## Phase 8 — Planner editor and budget
 
-- [ ] Timeline editor.
-- [ ] Keyboard-accessible reorder.
-- [ ] Map synchronization.
-- [ ] Add/move/remove/replace activities.
-- [ ] Day regeneration preview.
-- [ ] USD/KHR expense model.
-- [ ] Exchange-rate source/date management.
-- [ ] Budget recalculation tests.
-- [ ] Save, duplicate, and revocable share links.
+- [x] Timeline editor.
+- [x] Keyboard-accessible reorder.
+- [ ] Map synchronization. (Explore map adapter ready; planner day-marker sync pending real map provider/coords.)
+- [x] Add/move/remove/replace activities. (Add/move/remove/lock implemented; one-click replace shortcut optional.)
+- [ ] Day regeneration preview. (Server-side preservation & UI hint implemented; pre-apply diff preview modal pending.)
+- [x] USD/KHR expense model.
+- [x] Exchange-rate source/date management.
+- [x] Budget recalculation tests.
+- [x] Save, duplicate, and revocable share links.
 
 ## Phase 9 — Community
 

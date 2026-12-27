@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   AREA_TYPES,
   CURRENCIES,
+  EXPENSE_SPLIT_TYPES,
+  EXPENSE_STATUSES,
   PLACE_STATUSES,
   ROUTE_MODES,
   SUPPORTED_LOCALES,
@@ -22,6 +24,8 @@ export const routeModeSchema = z.enum(ROUTE_MODES);
 export const tripPaceSchema = z.enum(TRIP_PACES);
 export const tripStatusSchema = z.enum(TRIP_STATUSES);
 export const tripVisibilitySchema = z.enum(TRIP_VISIBILITIES);
+export const expenseSplitTypeSchema = z.enum(EXPENSE_SPLIT_TYPES);
+export const expenseStatusSchema = z.enum(EXPENSE_STATUSES);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -532,3 +536,62 @@ export type CreateTripActivityRequestInput = z.infer<typeof createTripActivityRe
 export type UpdateTripActivityRequestInput = z.infer<typeof updateTripActivityRequestSchema>;
 export type ReorderTripActivitiesRequestInput = z.infer<typeof reorderTripActivitiesRequestSchema>;
 export type RegenerateTripDayRequestInput = z.infer<typeof regenerateTripDayRequestSchema>;
+
+export const createExchangeRateRequestSchema = z
+  .object({
+    baseCurrency: currencySchema,
+    quoteCurrency: currencySchema,
+    rate: z.number().finite().positive().max(1_000_000),
+    source: z.string().trim().min(2).max(200),
+    effectiveDate: isoDateOnlySchema,
+  })
+  .strict()
+  .refine((data) => data.baseCurrency !== data.quoteCurrency, {
+    message: 'Base and quote currencies must differ',
+  });
+
+export const tripBudgetQuerySchema = z.object({
+  travelerCount: z.coerce.number().int().min(1).max(50).default(1),
+  exchangeRateId: uuidSchema.optional(),
+});
+
+export const createTripExpenseRequestSchema = z
+  .object({
+    dayId: uuidSchema.nullable().optional(),
+    activityId: uuidSchema.nullable().optional(),
+    category: z.string().trim().min(1).max(64),
+    description: z.string().trim().min(1).max(255),
+    amount: z.number().finite().nonnegative().max(999_999_999.99),
+    currency: currencySchema,
+    splitType: expenseSplitTypeSchema.default('shared'),
+    status: expenseStatusSchema.default('estimated'),
+  })
+  .strict();
+
+export const updateTripExpenseRequestSchema = z
+  .object({
+    dayId: uuidSchema.nullable().optional(),
+    activityId: uuidSchema.nullable().optional(),
+    category: z.string().trim().min(1).max(64).optional(),
+    description: z.string().trim().min(1).max(255).optional(),
+    amount: z.number().finite().nonnegative().max(999_999_999.99).optional(),
+    currency: currencySchema.optional(),
+    splitType: expenseSplitTypeSchema.optional(),
+    status: expenseStatusSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((val) => val !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+
+export const createShareLinkRequestSchema = z
+  .object({
+    expiresInDays: z.number().int().min(1).max(365).optional(),
+  })
+  .strict();
+
+export type CreateExchangeRateRequestInput = z.infer<typeof createExchangeRateRequestSchema>;
+export type TripBudgetQuery = z.infer<typeof tripBudgetQuerySchema>;
+export type CreateTripExpenseRequestInput = z.infer<typeof createTripExpenseRequestSchema>;
+export type UpdateTripExpenseRequestInput = z.infer<typeof updateTripExpenseRequestSchema>;
+export type CreateShareLinkRequestInput = z.infer<typeof createShareLinkRequestSchema>;

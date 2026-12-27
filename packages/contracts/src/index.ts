@@ -401,3 +401,93 @@ export interface TripRecalculateResultDto {
     estimate: RouteEstimateDto;
   }>;
 }
+
+export const EXPENSE_SPLIT_TYPES = ['shared', 'per_person'] as const;
+export type ExpenseSplitType = (typeof EXPENSE_SPLIT_TYPES)[number];
+
+export const EXPENSE_STATUSES = ['estimated', 'actual'] as const;
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
+
+export interface ExchangeRateDto {
+  id: string;
+  baseCurrency: Currency;
+  quoteCurrency: Currency;
+  rate: string;
+  source: string;
+  effectiveDate: string;
+  retrievedAt: string;
+}
+
+export interface TripExpenseDto {
+  id: string;
+  tripId: string;
+  dayId: string | null;
+  activityId: string | null;
+  category: string;
+  description: string;
+  amount: string;
+  currency: Currency;
+  payerUserId: string | null;
+  splitType: ExpenseSplitType;
+  status: ExpenseStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CurrencyBreakdownDto {
+  currency: Currency;
+  estimatedTotal: string;
+  actualTotal: string;
+  combinedTotal: string;
+  perPersonTotal: string;
+}
+
+export interface TripBudgetSummaryDto {
+  tripId: string;
+  travelerCount: number;
+  expenses: TripExpenseDto[];
+  totalsByCurrency: CurrencyBreakdownDto[];
+  dailyTotals: Array<{
+    dayId: string | null;
+    dayNumber: number | null;
+    totalsByCurrency: CurrencyBreakdownDto[];
+  }>;
+  categoryTotals: Array<{
+    category: string;
+    totalsByCurrency: CurrencyBreakdownDto[];
+  }>;
+  exchangeRate: ExchangeRateDto | null;
+  convertedTotals: {
+    USD: { total: string; perPerson: string };
+    KHR: { total: string; perPerson: string };
+  } | null;
+}
+
+export interface TripShareLinkDto {
+  id: string;
+  tripId: string;
+  permission: TripPermission;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface TripShareLinkCreatedDto extends TripShareLinkDto {
+  token: string;
+}
+
+export interface SharedTripViewDto {
+  title: string;
+  startDate: string | null;
+  timezone: string;
+  status: TripStatus;
+  destinations: Array<{
+    areaId: string;
+    sortOrder: number;
+    area: AdministrativeAreaSummaryDto;
+  }>;
+  days: TripDayDto[];
+  warnings: RecommendationWarningDto[];
+  permission: TripPermission;
+  expiresAt: string | null;
+}

@@ -38,10 +38,12 @@ describe.skipIf(!runIntegration)('recommendations & trips integration (MySQL)', 
   let ownerAuth: { userId: string; cookie: string[]; csrfToken: string };
   let strangerAuth: { userId: string; cookie: string[]; csrfToken: string };
   let viewerAuth: { userId: string; cookie: string[]; csrfToken: string };
+  let adminAuth: { userId: string; cookie: string[]; csrfToken: string };
+  let createdExchangeRateId = '';
 
-  async function createAndLoginUser(label: string) {
+  async function createAndLoginUser(label: string, roleCode: 'traveler' | 'admin' = 'traveler') {
     const email = `trip-${label}-${runId}@example.com`;
-    const role = await prisma.role.findUniqueOrThrow({ where: { code: 'traveler' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
     const user = await prisma.user.create({
       data: {
         email,
@@ -91,6 +93,7 @@ describe.skipIf(!runIntegration)('recommendations & trips integration (MySQL)', 
     ownerAuth = await createAndLoginUser('owner');
     strangerAuth = await createAndLoginUser('stranger');
     viewerAuth = await createAndLoginUser('viewer');
+    adminAuth = await createAndLoginUser('admin', 'admin');
 
     const geoSource = await prisma.geographySource.create({
       data: {
@@ -161,6 +164,9 @@ describe.skipIf(!runIntegration)('recommendations & trips integration (MySQL)', 
   });
 
   afterAll(async () => {
+    if (createdExchangeRateId) {
+      await prisma.exchangeRate.delete({ where: { id: createdExchangeRateId } });
+    }
     if (createdUserIds.length > 0) {
       await prisma.auditLog.deleteMany({ where: { actorId: { in: createdUserIds } } });
       await prisma.trip.deleteMany({ where: { ownerId: { in: createdUserIds } } });
@@ -341,5 +347,143 @@ describe.skipIf(!runIntegration)('recommendations & trips integration (MySQL)', 
       .set('Cookie', ownerAuth.cookie)
       .set('x-csrf-token', ownerAuth.csrfToken);
     expect(delRes.status).toBe(204);
+  });
+
+  it('tracks USD/KHR expenses with explicit exchange rate, duplicates trips, and revokes share links', async () => {
+    // Admin configures an exchange rate record
+    const rateRes = await request(app)
+      .post('/api/v1/admin/exchange-rates')
+      .set('Cookie', adminAuth.cookie)
+      .set('x-csrf-token', adminAuth.csrfToken)
+      .send({
+        baseCurrency: 'USD',
+        quoteCurrency: 'KHR',
+        rate: 4000,
+        source: 'Integration test planning rate',
+        effectiveDate: '2026-12-27',
+      });
+    expect(rateRes.status).toBe(201);
+    createdExchangeRateId = rateRes.body.data.id as string;
+
+    const ratesList = await request(app).get('/api/v1/exchange-rates');
+    expect(ratesList.status).toBe(200);
+    expect(ratesList.body.data.some((r: { id: string }) => r.id === createdExchangeRateId)).toBe(
+      true,
+    );
+
+    // Create a 2-day trip
+    const createRes = await request(app)
+      .post('/api/v1/trips')
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken)
+      .send({ title: 'Budget & Share Test', durationDays: 2, destinationAreaIds: [areaId] });
+    expect(createRes.status).toBe(201);
+    const tripId = createRes.body.data.id as string;
+    const day1Id = createRes.body.data.days[0].id as string;
+
+    // Add USD shared actual expense & KHR per-person estimated expense
+    const usdExp = await request(app)
+      .post(`/api/v1/trips/${tripId}/expenses`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken)
+      .send({
+        dayId: day1Id,
+        category: 'accommodation',
+        description: 'Guesthouse',
+        amount: 50,
+        currency: 'USD',
+        splitType: 'shared',
+        status: 'actual',
+      });
+    expect(usdExp.status).toBe(201);
+
+    const khrExp = await request(app)
+      .post(`/api/v1/trips/${tripId}/expenses`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken)
+      .send({
+        dayId: day1Id,
+        category: 'food',
+        description: 'Breakfast noodles',
+        amount: 10000,
+        currency: 'KHR',
+        splitType: 'per_person',
+        status: 'estimated',
+      });
+    expect(khrExp.status).toBe(201);
+
+    // View-only budget check blocked for stranger
+    const strangerBudget = await request(app)
+      .get(`/api/v1/trips/${tripId}/budget`)
+      .set('Cookie', strangerAuth.cookie);
+    expect(strangerBudget.status).toBe(404);
+
+    // Owner budget summary for 2 travelers with explicit rate
+    const budgetRes = await request(app)
+      .get(`/api/v1/trips/${tripId}/budget?travelerCount=2&exchangeRateId=${createdExchangeRateId}`)
+      .set('Cookie', ownerAuth.cookie);
+    expect(budgetRes.status).toBe(200);
+    // $50 + (20,000 KHR / 4,000 = $5) = $55.00 total, $27.50 per person
+    expect(budgetRes.body.data.convertedTotals.USD).toEqual({
+      total: '55.00',
+      perPerson: '27.50',
+    });
+
+    // Update expense status
+    const patchExp = await request(app)
+      .patch(`/api/v1/trips/${tripId}/expenses/${khrExp.body.data.id}`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken)
+      .send({ status: 'actual' });
+    expect(patchExp.status).toBe(200);
+    expect(patchExp.body.data.status).toBe('actual');
+
+    // Duplicate trip copies expenses and stays private
+    const dupRes = await request(app)
+      .post(`/api/v1/trips/${tripId}/duplicate`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken);
+    expect(dupRes.status).toBe(201);
+    const copyId = dupRes.body.data.id as string;
+    expect(dupRes.body.data.title).toContain('(Copy)');
+    expect(dupRes.body.data.visibility).toBe('private');
+
+    const copyBudget = await request(app)
+      .get(`/api/v1/trips/${copyId}/budget`)
+      .set('Cookie', ownerAuth.cookie);
+    expect(copyBudget.body.data.expenses).toHaveLength(2);
+
+    // Create revocable share link; raw token returned once, never in list
+    const shareRes = await request(app)
+      .post(`/api/v1/trips/${tripId}/share-links`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken)
+      .send({ expiresInDays: 7 });
+    expect(shareRes.status).toBe(201);
+    const shareId = shareRes.body.data.id as string;
+    const rawToken = shareRes.body.data.token as string;
+    expect(rawToken.length).toBeGreaterThan(20);
+
+    const listLinks = await request(app)
+      .get(`/api/v1/trips/${tripId}/share-links`)
+      .set('Cookie', ownerAuth.cookie);
+    expect(listLinks.status).toBe(200);
+    expect(listLinks.body.data[0].token).toBeUndefined();
+
+    // Anonymous read via valid share link works
+    const publicRead = await request(app).get(`/api/v1/shared-trips/${rawToken}`);
+    expect(publicRead.status).toBe(200);
+    expect(publicRead.body.data.title).toBe('Budget & Share Test');
+    expect(publicRead.body.data.permission).toBe('view');
+
+    // Revoke link -> public read stops working immediately
+    const revokeRes = await request(app)
+      .delete(`/api/v1/trips/${tripId}/share-links/${shareId}`)
+      .set('Cookie', ownerAuth.cookie)
+      .set('x-csrf-token', ownerAuth.csrfToken);
+    expect(revokeRes.status).toBe(204);
+
+    const revokedRead = await request(app).get(`/api/v1/shared-trips/${rawToken}`);
+    expect(revokedRead.status).toBe(404);
   });
 });

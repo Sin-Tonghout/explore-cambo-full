@@ -2,12 +2,16 @@ import { Router, type Request, type Response } from 'express';
 import type {
   ApiSuccessResponse,
   RecommendationWarningDto,
+  SharedTripViewDto,
   TripDetailDto,
   TripRecalculateResultDto,
+  TripShareLinkCreatedDto,
+  TripShareLinkDto,
   TripSummaryDto,
 } from '@explore-cambo/contracts';
 import {
   addTripDayRequestSchema,
+  createShareLinkRequestSchema,
   createTripActivityRequestSchema,
   createTripRequestSchema,
   deleteTripActivityQuerySchema,
@@ -206,6 +210,69 @@ export function createTripsRouter(options: TripsRouterOptions): Router {
       res.status(200).json(payload);
     },
   );
+
+  router.post('/:tripId/duplicate', csrfProtection, async (req: Request, res: Response) => {
+    const tripId = uuidSchema.parse(req.params.tripId);
+    const trip = await options.tripsService.duplicateTrip(tripId, req.auth!.userId, req.requestId);
+    const payload: ApiSuccessResponse<TripDetailDto> = {
+      data: trip,
+      meta: { requestId: req.requestId },
+    };
+    res.status(201).json(payload);
+  });
+
+  router.get('/:tripId/share-links', async (req: Request, res: Response) => {
+    const tripId = uuidSchema.parse(req.params.tripId);
+    const links = await options.tripsService.listShareLinks(tripId, req.auth!.userId);
+    const payload: ApiSuccessResponse<TripShareLinkDto[]> = {
+      data: links,
+      meta: { requestId: req.requestId },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post('/:tripId/share-links', csrfProtection, async (req: Request, res: Response) => {
+    const tripId = uuidSchema.parse(req.params.tripId);
+    const input = createShareLinkRequestSchema.parse(req.body ?? {});
+    const created = await options.tripsService.createShareLink(
+      tripId,
+      req.auth!.userId,
+      input,
+      req.requestId,
+    );
+    const payload: ApiSuccessResponse<TripShareLinkCreatedDto> = {
+      data: created,
+      meta: { requestId: req.requestId },
+    };
+    res.status(201).json(payload);
+  });
+
+  router.delete(
+    '/:tripId/share-links/:shareId',
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const tripId = uuidSchema.parse(req.params.tripId);
+      const shareId = uuidSchema.parse(req.params.shareId);
+      await options.tripsService.revokeShareLink(tripId, req.auth!.userId, shareId, req.requestId);
+      res.status(204).end();
+    },
+  );
+
+  return router;
+}
+
+export function createSharedTripsRouter(tripsService: TripsService): Router {
+  const router = Router();
+
+  router.get('/:token', async (req: Request, res: Response) => {
+    const token = String(req.params.token ?? '');
+    const shared = await tripsService.getSharedTripByToken(token);
+    const payload: ApiSuccessResponse<SharedTripViewDto> = {
+      data: shared,
+      meta: { requestId: req.requestId },
+    };
+    res.status(200).json(payload);
+  });
 
   return router;
 }

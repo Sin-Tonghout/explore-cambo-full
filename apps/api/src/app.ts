@@ -10,6 +10,11 @@ import { createCategoriesRouter, createInterestsRouter } from './modules/places/
 import { AdminService } from './modules/admin/admin.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  createExchangeRatesRouter,
+  createTripBudgetsRouter,
+} from './modules/budgets/budgets.routes.js';
+import { BudgetsService } from './modules/budgets/budgets.service.js';
 import { GeographyImporter } from './modules/geography/geography.importer.js';
 import { createAreasRouter, createProvincesRouter } from './modules/geography/geography.routes.js';
 import { GeographyService } from './modules/geography/geography.service.js';
@@ -21,7 +26,7 @@ import { RecommendationsService } from './modules/recommendations/recommendation
 import { createRoutingRouter } from './modules/routing/routing.routes.js';
 import { RoutingService } from './modules/routing/routing.service.js';
 import type { RoutingProvider } from './modules/routing/routing.types.js';
-import { createTripsRouter } from './modules/trips/trips.routes.js';
+import { createSharedTripsRouter, createTripsRouter } from './modules/trips/trips.routes.js';
 import { TripsService } from './modules/trips/trips.service.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
@@ -80,6 +85,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
     const geographyImporter = new GeographyImporter(options.prisma);
     const placesService = new PlacesService(options.prisma, geographyService);
     const adminService = new AdminService(options.prisma);
+    const budgetsService = new BudgetsService(options.prisma);
     const recommendationsService = new RecommendationsService(options.prisma, geographyService);
     const tripsService = new TripsService(
       options.prisma,
@@ -94,6 +100,8 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
     app.use('/api/v1/search', createSearchRouter(placesService));
     app.use('/api/v1/categories', createCategoriesRouter(placesService));
     app.use('/api/v1/interests', createInterestsRouter(placesService));
+    app.use('/api/v1/exchange-rates', createExchangeRatesRouter(budgetsService));
+    app.use('/api/v1/shared-trips', createSharedTripsRouter(tripsService));
     app.use('/api/v1/recommendations', createRecommendationsRouter(recommendationsService));
 
     if (csrfSecret) {
@@ -128,6 +136,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
           geographyImporter,
           placesService,
           adminService,
+          budgetsService,
         }),
       );
 
@@ -137,6 +146,14 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
           prisma: options.prisma,
           csrfSecret,
           tripsService,
+        }),
+      );
+      app.use(
+        '/api/v1/trips',
+        createTripBudgetsRouter({
+          prisma: options.prisma,
+          csrfSecret,
+          budgetsService,
         }),
       );
     }

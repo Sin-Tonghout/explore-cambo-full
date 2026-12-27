@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import type {
   ApiSuccessResponse,
   CategoryDto,
+  ExchangeRateDto,
   GeographyImportSummaryDto,
   InterestDto,
   PaginationMeta,
@@ -13,6 +14,7 @@ import type {
 import {
   adminListPlacesQuerySchema,
   createCategoryRequestSchema,
+  createExchangeRateRequestSchema,
   createInterestRequestSchema,
   createPlaceRequestSchema,
   createSourceRequestSchema,
@@ -25,6 +27,7 @@ import {
 import { createRequireAuth, requireRole } from '../../middleware/auth.js';
 import { createCsrfProtection } from '../../middleware/csrf.js';
 import type { DbClient } from '../../shared/prisma.js';
+import type { BudgetsService } from '../budgets/budgets.service.js';
 import type { GeographyImporter } from '../geography/geography.importer.js';
 import type { PlacesService } from '../places/places.service.js';
 import type { AdminService } from './admin.service.js';
@@ -35,6 +38,7 @@ export interface AdminRouterOptions {
   geographyImporter: GeographyImporter;
   placesService: PlacesService;
   adminService: AdminService;
+  budgetsService: BudgetsService;
 }
 
 export function createAdminRouter(options: AdminRouterOptions): Router {
@@ -200,6 +204,26 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
     };
     res.status(201).json(payload);
   });
+
+  // Exchange rates management (admin only)
+  router.post(
+    '/exchange-rates',
+    requireRole('admin'),
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const input = createExchangeRateRequestSchema.parse(req.body);
+      const created = await options.budgetsService.createExchangeRate(input, {
+        actorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+
+      const payload: ApiSuccessResponse<ExchangeRateDto> = {
+        data: created,
+        meta: { requestId: req.requestId },
+      };
+      res.status(201).json(payload);
+    },
+  );
 
   return router;
 }

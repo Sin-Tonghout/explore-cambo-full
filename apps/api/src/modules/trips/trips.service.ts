@@ -1,18 +1,23 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type {
   Currency,
   RecommendationWarningDto,
   RouteMode,
+  SharedTripViewDto,
   TripActivityDto,
   TripDayDto,
   TripDetailDto,
   TripPermission,
   TripRecalculateResultDto,
+  TripShareLinkCreatedDto,
+  TripShareLinkDto,
   TripStatus,
   TripSummaryDto,
   TripVisibility,
 } from '@explore-cambo/contracts';
 import type {
   AddTripDayRequestInput,
+  CreateShareLinkRequestInput,
   CreateTripActivityRequestInput,
   CreateTripRequestInput,
   GenerateTripRequestInput,
@@ -820,6 +825,236 @@ export class TripsService {
       })),
       unpricedActivityCount,
       routeEstimates,
+    };
+  }
+
+  async duplicateTrip(tripId: string, userId: string, requestId: string): Promise<TripDetailDto> {
+    const { trip } = await this.loadAuthorizedTrip(tripId, userId, 'view');
+
+    const expenseRows = await this.prisma.tripExpense.findMany({
+      where: { tripId: trip.id },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const newTripId = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.trip.create({
+        data: {
+          ownerId: userId,
+          title: `${trip.title} (Copy)`.slice(0, 180),
+          startDate: trip.startDate,
+          timezone: trip.timezone,
+          status: 'draft',
+          visibility: 'private',
+          version: 1,
+          destinations: {
+            create: trip.destinations.map((dest) => ({
+              areaId: dest.areaId,
+              sortOrder: dest.sortOrder,
+            })),
+          },
+        },
+        select: { id: true },
+      });
+
+      const dayIdMap = new Map<string, string>();
+      const activityIdMap = new Map<string, string>();
+
+      for (const day of trip.days) {
+        const createdDay = await tx.tripDay.create({
+          data: {
+            tripId: created.id,
+            dayNumber: day.dayNumber,
+            date: day.date,
+            notes: day.notes,
+          },
+          select: { id: true },
+        });
+        dayIdMap.set(day.id, createdDay.id);
+
+        for (const activity of day.activities) {
+          const createdActivity = await tx.tripActivity.create({
+            data: {
+              dayId: createdDay.id,
+              placeId: activity.placeId,
+              titleSnapshot: activity.titleSnapshot,
+              sortOrder: activity.sortOrder,
+              startAt: activity.startAt,
+              endAt: activity.endAt,
+              durationMinutes: activity.durationMinutes,
+              notes: activity.notes,
+              isLocked: activity.isLocked,
+              isUserEdited: activity.isUserEdited,
+              estimatedCost: activity.estimatedCost,
+              currency: activity.currency,
+              version: 1,
+            },
+            select: { id: true },
+          });
+          activityIdMap.set(activity.id, createdActivity.id);
+        }
+      }
+
+      if (expenseRows.length > 0) {
+        await tx.tripExpense.createMany({
+          data: expenseRows.map((expense) => ({
+            tripId: created.id,
+            dayId: expense.dayId ? (dayIdMap.get(expense.dayId) ?? null) : null,
+            activityId: expense.activityId ? (activityIdMap.get(expense.activityId) ?? null) : null,
+            category: expense.category,
+            description: expense.description,
+            amount: expense.amount,
+            currency: expense.currency,
+            payerUserId: userId,
+            splitType: expense.splitType,
+            status: expense.status,
+          })),
+        });
+      }
+
+      return created.id;
+    });
+
+    await recordAuditLog(this.prisma, {
+      actorId: userId,
+      action: 'trip.duplicated',
+      entityType: 'trip',
+      entityId: newTripId,
+      requestId,
+      metadata: { sourceTripId: trip.id },
+    });
+
+    return this.getTripDetail(newTripId, userId);
+  }
+
+  async listShareLinks(tripId: string, userId: string): Promise<TripShareLinkDto[]> {
+    await this.loadAuthorizedTrip(tripId, userId, 'edit');
+    const rows = await this.prisma.tripShareLink.findMany({
+      where: { tripId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      tripId: row.tripId,
+      permission: row.permission as TripPermission,
+      expiresAt: row.expiresAt?.toISOString() ?? null,
+      revokedAt: row.revokedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async createShareLink(
+    tripId: string,
+    userId: string,
+    input: CreateShareLinkRequestInput,
+    requestId: string,
+  ): Promise<TripShareLinkCreatedDto> {
+    const { trip } = await this.loadAuthorizedTrip(tripId, userId, 'edit');
+    const rawToken = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const expiresAt = input.expiresInDays
+      ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
+      : null;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const link = await tx.tripShareLink.create({
+        data: {
+          tripId: trip.id,
+          tokenHash,
+          permission: 'view',
+          expiresAt,
+        },
+      });
+      await tx.trip.update({
+        where: { id: trip.id },
+        data: { visibility: trip.visibility === 'private' ? 'shared_link' : trip.visibility },
+      });
+      return link;
+    });
+
+    await recordAuditLog(this.prisma, {
+      actorId: userId,
+      action: 'trip.share_link_created',
+      entityType: 'trip_share_link',
+      entityId: created.id,
+      requestId,
+      metadata: { tripId: trip.id },
+    });
+
+    return {
+      id: created.id,
+      tripId: created.tripId,
+      permission: created.permission as TripPermission,
+      expiresAt: created.expiresAt?.toISOString() ?? null,
+      revokedAt: created.revokedAt?.toISOString() ?? null,
+      createdAt: created.createdAt.toISOString(),
+      token: rawToken,
+    };
+  }
+
+  async revokeShareLink(
+    tripId: string,
+    userId: string,
+    shareId: string,
+    requestId: string,
+  ): Promise<void> {
+    await this.loadAuthorizedTrip(tripId, userId, 'edit');
+    const link = await this.prisma.tripShareLink.findFirst({
+      where: { id: shareId, tripId },
+      select: { id: true, revokedAt: true },
+    });
+    if (!link) {
+      throw new ApiError(404, 'NOT_FOUND', 'Share link not found.');
+    }
+    if (!link.revokedAt) {
+      await this.prisma.tripShareLink.update({
+        where: { id: link.id },
+        data: { revokedAt: new Date() },
+      });
+      await recordAuditLog(this.prisma, {
+        actorId: userId,
+        action: 'trip.share_link_revoked',
+        entityType: 'trip_share_link',
+        entityId: link.id,
+        requestId,
+        metadata: { tripId },
+      });
+    }
+  }
+
+  async getSharedTripByToken(rawToken: string): Promise<SharedTripViewDto> {
+    if (!rawToken || rawToken.length < 20 || rawToken.length > 256) {
+      throw new ApiError(404, 'NOT_FOUND', 'Shared trip link is invalid or has expired.');
+    }
+    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const link = await this.prisma.tripShareLink.findUnique({
+      where: { tokenHash },
+      include: {
+        trip: {
+          include: tripDetailInclude,
+        },
+      },
+    });
+
+    if (!link || link.revokedAt !== null || (link.expiresAt && link.expiresAt <= new Date())) {
+      throw new ApiError(404, 'NOT_FOUND', 'Shared trip link is invalid or has expired.');
+    }
+
+    const trip = link.trip;
+    return {
+      title: trip.title,
+      startDate: trip.startDate ? trip.startDate.toISOString().slice(0, 10) : null,
+      timezone: trip.timezone,
+      status: trip.status as TripStatus,
+      destinations: trip.destinations.map((dest) => ({
+        areaId: dest.areaId,
+        sortOrder: dest.sortOrder,
+        area: serializeAreaSummary(dest.area),
+      })),
+      days: trip.days.map(serializeDay),
+      warnings: detectActivityOverlaps(trip.days),
+      permission: link.permission as TripPermission,
+      expiresAt: link.expiresAt?.toISOString() ?? null,
     };
   }
 }
