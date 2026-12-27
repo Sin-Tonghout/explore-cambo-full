@@ -97,12 +97,12 @@
 
 ## Phase 9 — Community
 
-- [ ] Favorites.
-- [ ] Reviews and ratings.
-- [ ] Stories.
-- [ ] Place submissions.
-- [ ] Reporting and moderation workflow.
-- [ ] Anti-spam and rate limits.
+- [x] Favorites.
+- [x] Reviews and ratings.
+- [x] Stories.
+- [x] Place submissions.
+- [x] Reporting and moderation workflow.
+- [x] Anti-spam and rate limits.
 
 ## Phase 10 — Admin and moderation
 

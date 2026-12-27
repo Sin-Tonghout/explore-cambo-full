@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   bboxSchema,
   coordinatesSchema,
+  createPlaceSubmissionRequestSchema,
+  createReportRequestSchema,
+  createReviewRequestSchema,
+  createStoryRequestSchema,
   loginRequestSchema,
   moneyAmountSchema,
   officialCodeSchema,
@@ -110,6 +114,53 @@ describe('shared validation schemas', () => {
         origin: { latitude: 11.5564, longitude: 104.9282 },
         destination: { latitude: 13.3633, longitude: 103.8564 },
         mode: 'helicopter',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates community review, story, submission, and report schemas', () => {
+    expect(createReviewRequestSchema.safeParse({ rating: 5, body: 'Great place' }).success).toBe(
+      true,
+    );
+    expect(createReviewRequestSchema.safeParse({ rating: 6 }).success).toBe(false);
+    expect(createReviewRequestSchema.safeParse({ rating: 4, status: 'approved' }).success).toBe(
+      false,
+    );
+
+    expect(
+      createStoryRequestSchema.safeParse({
+        locale: 'km',
+        title: 'ដំណើរកម្សាន្ត',
+        body: 'អត្ថបទសាកល្បងសម្រាប់ការធ្វើដំណើរទៅកាន់ខេត្តសៀមរាប។',
+      }).success,
+    ).toBe(true);
+    expect(
+      createStoryRequestSchema.safeParse({
+        locale: 'en',
+        title: 'Hi',
+        body: 'Too short',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createPlaceSubmissionRequestSchema.safeParse({
+        suggestedName: 'Community Café',
+        notes: 'Opening hours appear updated on the entrance sign.',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createReportRequestSchema.safeParse({
+        entityType: 'review',
+        entityId: '11111111-1111-4111-8111-111111111111',
+        reason: 'Spam link',
+      }).success,
+    ).toBe(true);
+    expect(
+      createReportRequestSchema.safeParse({
+        entityType: 'user',
+        entityId: '11111111-1111-4111-8111-111111111111',
+        reason: 'Invalid entity type',
       }).success,
     ).toBe(false);
   });

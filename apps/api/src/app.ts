@@ -15,6 +15,14 @@ import {
   createTripBudgetsRouter,
 } from './modules/budgets/budgets.routes.js';
 import { BudgetsService } from './modules/budgets/budgets.service.js';
+import {
+  createPlaceCommunityRouter,
+  createReportsRouter,
+  createStoriesRouter,
+  createSubmissionsRouter,
+  createUserCommunityRouter,
+} from './modules/community/community.routes.js';
+import { CommunityService } from './modules/community/community.service.js';
 import { GeographyImporter } from './modules/geography/geography.importer.js';
 import { createAreasRouter, createProvincesRouter } from './modules/geography/geography.routes.js';
 import { GeographyService } from './modules/geography/geography.service.js';
@@ -86,6 +94,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
     const placesService = new PlacesService(options.prisma, geographyService);
     const adminService = new AdminService(options.prisma);
     const budgetsService = new BudgetsService(options.prisma);
+    const communityService = new CommunityService(options.prisma);
     const recommendationsService = new RecommendationsService(options.prisma, geographyService);
     const tripsService = new TripsService(
       options.prisma,
@@ -107,6 +116,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
     if (csrfSecret) {
       const authService = new AuthService(options.prisma, logger);
       const usersService = new UsersService(options.prisma);
+      const communityDeps = { prisma: options.prisma, csrfSecret, communityService };
 
       app.use(
         '/api/v1/auth',
@@ -127,6 +137,11 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
           csrfSecret,
         }),
       );
+      app.use('/api/v1/users', createUserCommunityRouter(communityDeps));
+      app.use('/api/v1/places', createPlaceCommunityRouter(communityDeps));
+      app.use('/api/v1/stories', createStoriesRouter(communityDeps));
+      app.use('/api/v1/submissions', createSubmissionsRouter(communityDeps));
+      app.use('/api/v1/reports', createReportsRouter(communityDeps));
 
       app.use(
         '/api/v1/admin',
@@ -137,6 +152,7 @@ export function createApp(env: AppEnv, options: CreateAppOptions = {}): Express 
           placesService,
           adminService,
           budgetsService,
+          communityService,
         }),
       );
 

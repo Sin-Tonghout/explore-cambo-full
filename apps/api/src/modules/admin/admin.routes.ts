@@ -7,8 +7,12 @@ import type {
   InterestDto,
   PaginationMeta,
   PlaceDetailDto,
+  PlaceSubmissionDto,
   PlaceSummaryDto,
+  ReportDto,
+  ReviewDto,
   SourceDto,
+  StoryDetailDto,
   VerificationRecordDto,
 } from '@explore-cambo/contracts';
 import {
@@ -20,7 +24,11 @@ import {
   createSourceRequestSchema,
   createVerificationRequestSchema,
   geographyImportRequestSchema,
+  moderationDecisionRequestSchema,
+  moderationQueueQuerySchema,
   placeDetailQuerySchema,
+  reportDecisionRequestSchema,
+  reportQueueQuerySchema,
   updatePlaceRequestSchema,
   uuidSchema,
 } from '@explore-cambo/validation';
@@ -28,6 +36,7 @@ import { createRequireAuth, requireRole } from '../../middleware/auth.js';
 import { createCsrfProtection } from '../../middleware/csrf.js';
 import type { DbClient } from '../../shared/prisma.js';
 import type { BudgetsService } from '../budgets/budgets.service.js';
+import type { CommunityService } from '../community/community.service.js';
 import type { GeographyImporter } from '../geography/geography.importer.js';
 import type { PlacesService } from '../places/places.service.js';
 import type { AdminService } from './admin.service.js';
@@ -39,6 +48,7 @@ export interface AdminRouterOptions {
   placesService: PlacesService;
   adminService: AdminService;
   budgetsService: BudgetsService;
+  communityService: CommunityService;
 }
 
 export function createAdminRouter(options: AdminRouterOptions): Router {
@@ -222,6 +232,143 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
         meta: { requestId: req.requestId },
       };
       res.status(201).json(payload);
+    },
+  );
+
+  // Moderation queues (moderator + admin)
+  router.get('/moderation/reviews', async (req: Request, res: Response) => {
+    const query = moderationQueueQuerySchema.parse(req.query);
+    const { items, total } = await options.communityService.listModerationReviews(query);
+    const payload: ApiSuccessResponse<ReviewDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post(
+    '/moderation/reviews/:reviewId',
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const reviewId = uuidSchema.parse(req.params.reviewId);
+      const decision = moderationDecisionRequestSchema.parse(req.body);
+      const updated = await options.communityService.moderateReview(reviewId, decision, {
+        moderatorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<ReviewDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
+    },
+  );
+
+  router.get('/moderation/stories', async (req: Request, res: Response) => {
+    const query = moderationQueueQuerySchema.parse(req.query);
+    const { items, total } = await options.communityService.listModerationStories(query);
+    const payload: ApiSuccessResponse<StoryDetailDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post(
+    '/moderation/stories/:storyId',
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const storyId = uuidSchema.parse(req.params.storyId);
+      const decision = moderationDecisionRequestSchema.parse(req.body);
+      const updated = await options.communityService.moderateStory(storyId, decision, {
+        moderatorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<StoryDetailDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
+    },
+  );
+
+  router.get('/moderation/submissions', async (req: Request, res: Response) => {
+    const query = moderationQueueQuerySchema.parse(req.query);
+    const { items, total } = await options.communityService.listModerationSubmissions(query);
+    const payload: ApiSuccessResponse<PlaceSubmissionDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post(
+    '/moderation/submissions/:submissionId',
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const submissionId = uuidSchema.parse(req.params.submissionId);
+      const decision = moderationDecisionRequestSchema.parse(req.body);
+      const updated = await options.communityService.moderateSubmission(submissionId, decision, {
+        moderatorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<PlaceSubmissionDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
+    },
+  );
+
+  router.get('/moderation/reports', async (req: Request, res: Response) => {
+    const query = reportQueueQuerySchema.parse(req.query);
+    const { items, total } = await options.communityService.listReports(query);
+    const payload: ApiSuccessResponse<ReportDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post(
+    '/moderation/reports/:reportId',
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const reportId = uuidSchema.parse(req.params.reportId);
+      const decision = reportDecisionRequestSchema.parse(req.body);
+      const updated = await options.communityService.resolveReport(reportId, decision, {
+        moderatorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<ReportDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
     },
   );
 

@@ -40,3 +40,23 @@ export function createCsrfRateLimiter(options?: { windowMs?: number; max?: numbe
     },
   });
 }
+
+export function createCommunityRateLimiter(options?: { windowMs?: number; max?: number }) {
+  return rateLimit({
+    windowMs: options?.windowMs ?? 10 * 60 * 1000,
+    max: options?.max ?? 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      const body: ApiErrorResponse = {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many submissions. Please wait before trying again.',
+          details: [],
+          requestId: req.requestId,
+        },
+      };
+      res.status(429).json(body);
+    },
+  });
+}

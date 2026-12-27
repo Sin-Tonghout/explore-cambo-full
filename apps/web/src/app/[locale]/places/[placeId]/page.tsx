@@ -12,6 +12,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PlaceCard } from '@/components/discovery/place-card';
+import {
+  PlaceFavoriteButton,
+  PlaceReviewsSection,
+} from '@/components/community/place-community-actions';
 import { PlaceMap } from '@/components/map/place-map';
 import { EmptyState, ErrorState } from '@/components/ui/state-panel';
 import { VerificationBadge } from '@/components/ui/verification-badge';
@@ -142,13 +146,16 @@ export default async function PlaceDetailPage({
 
       {/* Hero Header */}
       <header className="space-y-4 rounded-md border border-border bg-surface p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <VerificationBadge status={place.verificationStatus} dictionary={dictionary} />
-          <span className="text-xs text-muted">
-            {place.lastVerifiedAt
-              ? `${dictionary.common.lastVerifiedLabel}: ${formatLocaleDate(place.lastVerifiedAt, locale)}`
-              : dictionary.common.notConfirmed}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <VerificationBadge status={place.verificationStatus} dictionary={dictionary} />
+            <span className="text-xs text-muted">
+              {place.lastVerifiedAt
+                ? `${dictionary.common.lastVerifiedLabel}: ${formatLocaleDate(place.lastVerifiedAt, locale)}`
+                : dictionary.common.notConfirmed}
+            </span>
+          </div>
+          <PlaceFavoriteButton placeId={place.id} locale={locale} dictionary={dictionary} />
         </div>
 
         <h1
@@ -295,6 +302,8 @@ export default async function PlaceDetailPage({
               </ul>
             )}
           </section>
+
+          <PlaceReviewsSection placeId={place.id} locale={locale} dictionary={dictionary} />
         </div>
 
         {/* Practical Sidebar */}

@@ -491,3 +491,91 @@ export interface SharedTripViewDto {
   permission: TripPermission;
   expiresAt: string | null;
 }
+
+export const MODERATION_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'flagged',
+  'removed',
+] as const;
+export type ModerationStatus = (typeof MODERATION_STATUSES)[number];
+
+export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+export const REPORT_ENTITY_TYPES = ['place', 'review', 'story', 'place_submission'] as const;
+export type ReportEntityType = (typeof REPORT_ENTITY_TYPES)[number];
+
+export interface FavoritePlaceDto {
+  placeId: string;
+  slug: string;
+  name: string;
+  areaName: string;
+  areaType: AreaType;
+  verificationStatus: VerificationStatus;
+  createdAt: string;
+}
+
+export interface ReviewDto {
+  id: string;
+  placeId: string;
+  placeSlug?: string;
+  userId: string;
+  authorName: string;
+  rating: number;
+  body: string | null;
+  status: ModerationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StorySummaryDto {
+  id: string;
+  slug: string;
+  locale: Locale;
+  authorId: string;
+  authorName: string;
+  title: string;
+  summary: string | null;
+  status: ModerationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoryDetailDto extends StorySummaryDto {
+  body: string;
+}
+
+export interface PlaceSubmissionDto {
+  id: string;
+  submitterId: string;
+  submitterName: string;
+  placeId: string | null;
+  payload: Record<string, unknown>;
+  status: ModerationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReportDto {
+  id: string;
+  reporterId: string | null;
+  entityType: string;
+  entityId: string;
+  reason: string;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ModerationLogDto {
+  id: string;
+  moderatorId: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  reason: string | null;
+  createdAt: string;
+}

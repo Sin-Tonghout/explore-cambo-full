@@ -4,7 +4,10 @@ import {
   CURRENCIES,
   EXPENSE_SPLIT_TYPES,
   EXPENSE_STATUSES,
+  MODERATION_STATUSES,
   PLACE_STATUSES,
+  REPORT_ENTITY_TYPES,
+  REPORT_STATUSES,
   ROUTE_MODES,
   SUPPORTED_LOCALES,
   TRIP_PACES,
@@ -26,6 +29,9 @@ export const tripStatusSchema = z.enum(TRIP_STATUSES);
 export const tripVisibilitySchema = z.enum(TRIP_VISIBILITIES);
 export const expenseSplitTypeSchema = z.enum(EXPENSE_SPLIT_TYPES);
 export const expenseStatusSchema = z.enum(EXPENSE_STATUSES);
+export const moderationStatusSchema = z.enum(MODERATION_STATUSES);
+export const reportStatusSchema = z.enum(REPORT_STATUSES);
+export const reportEntityTypeSchema = z.enum(REPORT_ENTITY_TYPES);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -595,3 +601,79 @@ export type TripBudgetQuery = z.infer<typeof tripBudgetQuerySchema>;
 export type CreateTripExpenseRequestInput = z.infer<typeof createTripExpenseRequestSchema>;
 export type UpdateTripExpenseRequestInput = z.infer<typeof updateTripExpenseRequestSchema>;
 export type CreateShareLinkRequestInput = z.infer<typeof createShareLinkRequestSchema>;
+
+export const createReviewRequestSchema = z
+  .object({
+    rating: z.number().int().min(1, 'Rating must be between 1 and 5').max(5),
+    body: z.string().trim().max(5000, 'Review text is too long').nullable().optional(),
+  })
+  .strict();
+
+export const listStoriesQuerySchema = paginationQuerySchema.extend({
+  locale: localeSchema.optional(),
+});
+
+export const createStoryRequestSchema = z
+  .object({
+    locale: localeSchema,
+    slug: slugSchema.optional(),
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200),
+    summary: z.string().trim().max(500).nullable().optional(),
+    body: z
+      .string()
+      .trim()
+      .min(20, 'Story body must be at least 20 characters')
+      .max(50000, 'Story body is too long'),
+  })
+  .strict();
+
+export const createPlaceSubmissionRequestSchema = z
+  .object({
+    placeId: uuidSchema.nullable().optional(),
+    suggestedName: z.string().trim().min(2).max(200),
+    areaName: z.string().trim().max(200).optional(),
+    notes: z.string().trim().min(5).max(5000),
+    sourceUrl: safeUrlSchema.optional(),
+  })
+  .strict();
+
+export const createReportRequestSchema = z
+  .object({
+    entityType: reportEntityTypeSchema,
+    entityId: uuidSchema,
+    reason: z.string().trim().min(3).max(120),
+    details: z.string().trim().max(3000).nullable().optional(),
+  })
+  .strict();
+
+export const moderationQueueQuerySchema = paginationQuerySchema.extend({
+  status: moderationStatusSchema.optional(),
+});
+
+export const moderationDecisionRequestSchema = z
+  .object({
+    status: moderationStatusSchema,
+    reason: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+export const reportQueueQuerySchema = paginationQuerySchema.extend({
+  status: reportStatusSchema.optional(),
+});
+
+export const reportDecisionRequestSchema = z
+  .object({
+    status: reportStatusSchema,
+    reason: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+export type CreateReviewRequestInput = z.infer<typeof createReviewRequestSchema>;
+export type ListStoriesQuery = z.infer<typeof listStoriesQuerySchema>;
+export type CreateStoryRequestInput = z.infer<typeof createStoryRequestSchema>;
+export type CreatePlaceSubmissionRequestInput = z.infer<typeof createPlaceSubmissionRequestSchema>;
+export type CreateReportRequestInput = z.infer<typeof createReportRequestSchema>;
+export type ModerationQueueQuery = z.infer<typeof moderationQueueQuerySchema>;
+export type ModerationDecisionRequestInput = z.infer<typeof moderationDecisionRequestSchema>;
+export type ReportQueueQuery = z.infer<typeof reportQueueQuerySchema>;
+export type ReportDecisionRequestInput = z.infer<typeof reportDecisionRequestSchema>;
