@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/build/**',
       '**/coverage/**',
+      'playwright-report/**',
+      'test-results/**',
       'apps/web/next-env.d.ts',
       'apps/api/src/generated/**',
     ],
@@ -17,7 +19,13 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['packages/*/src/**/*.ts', 'packages/*/tests/**/*.ts', 'apps/api/**/*.ts'],
+    files: [
+      'packages/*/src/**/*.ts',
+      'packages/*/tests/**/*.ts',
+      'apps/api/**/*.ts',
+      'e2e/**/*.ts',
+      'playwright.config.ts',
+    ],
     languageOptions: {
       globals: {
         ...globals.node,

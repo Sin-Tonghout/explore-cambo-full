@@ -339,6 +339,9 @@ export interface TripActivityDto {
   id: string;
   dayId: string;
   placeId: string | null;
+  placeSlug?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   titleSnapshot: string;
   sortOrder: number;
   startAt: string | null;

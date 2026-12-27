@@ -50,6 +50,15 @@ const tripDetailInclude = {
     include: {
       activities: {
         orderBy: [{ sortOrder: 'asc' }, { startAt: 'asc' }],
+        include: {
+          place: {
+            select: {
+              slug: true,
+              latitude: true,
+              longitude: true,
+            },
+          },
+        },
       },
     },
   },
@@ -62,6 +71,11 @@ function serializeActivity(activity: {
   id: string;
   dayId: string;
   placeId: string | null;
+  place?: {
+    slug: string;
+    latitude: Prisma.Decimal | null;
+    longitude: Prisma.Decimal | null;
+  } | null;
   titleSnapshot: string;
   sortOrder: number;
   startAt: Date | null;
@@ -78,6 +92,15 @@ function serializeActivity(activity: {
     id: activity.id,
     dayId: activity.dayId,
     placeId: activity.placeId,
+    placeSlug: activity.place?.slug ?? null,
+    latitude:
+      activity.place?.latitude !== null && activity.place?.latitude !== undefined
+        ? Number(activity.place.latitude)
+        : null,
+    longitude:
+      activity.place?.longitude !== null && activity.place?.longitude !== undefined
+        ? Number(activity.place.longitude)
+        : null,
     titleSnapshot: activity.titleSnapshot,
     sortOrder: activity.sortOrder,
     startAt: activity.startAt?.toISOString() ?? null,

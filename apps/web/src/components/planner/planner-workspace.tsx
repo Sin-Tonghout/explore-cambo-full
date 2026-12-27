@@ -10,6 +10,7 @@ import {
   CopyPlus,
   Lock,
   LogOut,
+  MapPin,
   Plus,
   RefreshCw,
   Share2,
@@ -35,6 +36,7 @@ import type { Dictionary } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n/config';
 import { authClient, plannerClient } from '@/lib/api/planner-client';
 import { AuthPanel } from '@/components/auth/auth-panel';
+import { PlaceMap, type MapPlacePoint } from '@/components/map/place-map';
 
 export function PlannerWorkspace({
   locale,
@@ -58,6 +60,7 @@ export function PlannerWorkspace({
   const [conflictActive, setConflictActive] = useState(false);
   const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
   const [showRegenPreview, setShowRegenPreview] = useState(false);
+  const [showDayMap, setShowDayMap] = useState(false);
   const regenTriggerRef = useRef<HTMLButtonElement | null>(null);
   const regenCancelRef = useRef<HTMLButtonElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -911,19 +914,51 @@ export function PlannerWorkspace({
                         <p className="text-xs text-muted">{dictionary.planner.regenerateHint}</p>
                       ) : null}
                     </div>
-                    {canEdit && activeTrip.destinations.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
-                        ref={regenTriggerRef}
                         type="button"
-                        disabled={busy}
-                        onClick={() => setShowRegenPreview(true)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-primary bg-surface px-3 text-xs font-semibold text-primary hover:bg-surface-subtle"
+                        aria-expanded={showDayMap}
+                        onClick={() => setShowDayMap((prev) => !prev)}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-xs font-semibold text-foreground hover:border-primary"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{dictionary.planner.regenerateDayButton}</span>
+                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {showDayMap
+                            ? dictionary.planner.hideMapToggle
+                            : dictionary.planner.showMapToggle}
+                        </span>
                       </button>
-                    ) : null}
+                      {canEdit && activeTrip.destinations.length > 0 ? (
+                        <button
+                          ref={regenTriggerRef}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setShowRegenPreview(true)}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-primary bg-surface px-3 text-xs font-semibold text-primary hover:bg-surface-subtle"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{dictionary.planner.regenerateDayButton}</span>
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
+
+                  {showDayMap ? (
+                    <PlaceMap
+                      locale={locale}
+                      labels={dictionary.map}
+                      points={activeDay.activities
+                        .filter((act) => act.placeSlug)
+                        .map((act): MapPlacePoint => ({
+                          id: act.id,
+                          slug: act.placeSlug ?? act.id,
+                          name: act.titleSnapshot,
+                          areaLabel: `${dictionary.planner.dayLabel} ${activeDay.dayNumber}`,
+                          latitude: act.latitude ?? null,
+                          longitude: act.longitude ?? null,
+                        }))}
+                    />
+                  ) : null}
 
                   {activeDay.activities.length === 0 ? (
                     <div className="rounded-sm border border-border bg-background p-5 text-sm text-muted">

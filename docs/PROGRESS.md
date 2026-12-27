@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-27  
-**Current phase:** Core platform (Phases 0–10 complete), Phase 12 automated hardening, and Track B Admin/Planner UI polish complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
+**Current phase:** All locally buildable & testable items across Phases 0–10, Phase 12, and Phase 13 runbooks complete — remaining unchecked items require **external data/providers, human/device QA, or owner decisions**
 
 ---
 
@@ -38,6 +38,11 @@
 - **Admin client & workspace:** Added `listAreas`, `importGeography`, and `createPlace` to [admin-client.ts](../apps/web/src/lib/api/admin-client.ts); added the admin-only **Geography** JSON import tab (dry-run validation + apply, inline JSON/payload error alerts, result summary) and the **Create draft/pending place** form (honest provenance — no direct `verified` status option, bilingual name/summary fields, empty-areas guidance) in [admin-workspace.tsx](../apps/web/src/components/admin/admin-workspace.tsx).
 - **Planner day-regeneration preview modal:** Added an accessible `role="dialog"` confirmation modal (`aria-modal="true"`, `aria-labelledby`, Escape-to-close, focus entry & return) partitioning **Protected (`isLocked` / `isUserEdited`)** vs **Replaceable** stops before invoking `regenerateDay` in [planner-workspace.tsx](../apps/web/src/components/planner/planner-workspace.tsx).
 - **Admin place & translation editor + provenance workflow (closes Phase 10):** Extracted [admin-places-panel.tsx](../apps/web/src/components/admin/admin-places-panel.tsx) from [admin-workspace.tsx](../apps/web/src/components/admin/admin-workspace.tsx) and added `getPlace`, `updatePlace`, `listSources`, `createSource`, and `createVerification` in [admin-client.ts](../apps/web/src/lib/api/admin-client.ts) with full `en`/`km` dictionary parity. Supports editing slug, area, workflow status, paired lat/lng coordinates, full EN/KM translations (`name`, `shortDescription`, `description`, `history`, `accessibilityNotes`), registering sources, and attaching verification records.
+- **Unchecked TODO sweep (engineering, security design, E2E, runbooks):**
+  - **Password recovery design (Phase 3):** Accepted **ADR-010** in [DECISIONS.md](DECISIONS.md) (provider-agnostic `EmailDeliveryAdapter`, SHA-256 hashed 30-min single-use tokens, generic `202` anti-enumeration, CSRF + rate limit, full session revocation on reset).
+  - **Planner day-map synchronization (Phase 8):** Added optional `placeSlug`, `latitude`, and `longitude` to `TripActivityDto` in [contracts/src/index.ts](../packages/contracts/src/index.ts) and [trips.service.ts](../apps/api/src/modules/trips/trips.service.ts); wired the **Show map / Hide map** `PlaceMap` toggle into [planner-workspace.tsx](../apps/web/src/components/planner/planner-workspace.tsx).
+  - **Playwright + `axe-core` E2E & WCAG 2.2 AA audit (Phase 5 & 12):** Added `@playwright/test@1.66.1` and `@axe-core/playwright@4.14.1` (Apache-2.0 / MPL-2.0), [playwright.config.ts](../playwright.config.ts), [e2e/explore-cambo.spec.ts](../e2e/explore-cambo.spec.ts), and `pnpm test:e2e`. All **51/51** Chromium tests passed (0 `axe-core` violations on 10 EN/KM routes including hydrated `AuthPanel`; 0 horizontal overflow on 36 route × viewport combinations across `360–1920 px`).
+  - **Deployment, migration & rollback runbook (Phase 13):** Added [DEPLOYMENT.md](DEPLOYMENT.md) with env/secret checklist, expand-then-contract Prisma 7 `migrate deploy` + `mysqldump` backup procedure, release checklist, and app/DB rollback plan.
 
 ---
 
@@ -56,6 +61,8 @@
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
 | `pnpm test` | PASS | `packages/validation` `10/10`, `apps/api` unit `31/31` (`11` DB integration tests skipped without `RUN_DB_TESTS=1`) |
 | `pnpm --filter @explore-cambo/web build` | PASS | Next.js `16.5.3` compiled & generated `15/15` static/SSG pages |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` (after `TripActivityDto` map fields) | PASS | **42/42** tests across 12 files |
+| `pnpm test:e2e` (Playwright Chromium + `axe-core`, `http://localhost:3000`) | PASS | **51/51** passed (0 WCAG 2.2 AA violations across 10 routes; 0 overflow across `360–1920 px`) |
 
 ---
 

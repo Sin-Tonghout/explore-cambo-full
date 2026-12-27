@@ -76,6 +76,21 @@ Record important decisions here. Each entry should include context, decision, co
 - **Decision:** Use `pnpm` workspaces with root scripts (`pnpm -r`). Add Turborepo only when build caching/task orchestration provides measurable value.
 - **Consequences:** Fewer dependencies and simpler local setup while keeping clean monorepo boundaries.
 
+## ADR-010 — Password recovery design (token-based, provider-agnostic)
+
+- **Status:** Accepted (design; email transport implementation awaits provider selection)
+- **Date:** 2026-12-27
+- **Context:** Explore Cambo requires a safe self-service password reset flow for Phase 3 without exposing whether an email address is registered, leaking raw reset tokens, or coupling business logic to a specific email vendor.
+- **Decision:**
+  - Define an `EmailDeliveryAdapter` interface (`sendPasswordReset({ to, resetUrl, expiresAt, locale })`) with no vendor SDK coupled to auth domain code.
+  - Add a `password_reset_tokens` table storing `userId`, `tokenHash` (SHA-256 of 32 random bytes from `crypto.randomBytes`), `expiresAt` (default 30 minutes), `consumedAt`, `requestedIpHash`, and `createdAt`. Never store plaintext tokens or log them.
+  - `POST /api/v1/auth/password-reset/request` validates email with Zod, applies IP + per-email rate limiting (`429`), creates/rotates a single active token for existing active users (invalidating prior unconsumed tokens), sends the localized link (`/[locale]/reset-password?token=...`), and **always returns a generic `202` response** with identical message/shape to prevent account enumeration.
+  - `POST /api/v1/auth/password-reset/confirm` requires CSRF protection, validates password policy (min 12 chars), verifies token hash + `!consumedAt` + `expiresAt > now()` inside a single database transaction, updates `passwordHash` (`crypto.scrypt`), marks `consumedAt`, **revokes all existing user sessions** (`sessions` table), and writes an `auth.password_reset.completed` audit log entry without sensitive fields.
+  - On the web client, send the token in the POST body (never put secrets in server logs), set `Referrer-Policy: no-referrer` on the reset page, and clear the query string after reading the token.
+- **Alternatives considered:** Magic-link-only login (adds permanent email dependency to every login); storing plaintext tokens or signed stateless JWT reset links (harder to revoke immediately on reuse or credential change).
+- **Consequences:** Ready to implement cleanly as soon as the project owner selects a transactional email provider and sender domain.
+- **References:** `docs/SECURITY.md` §2, ADR-008.
+
 ## How to add a decision
 
 ```md

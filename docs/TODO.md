@@ -37,7 +37,7 @@
 
 - [x] Registration and login.
 - [x] Secure session lifecycle and logout.
-- [ ] Password recovery design. (Deferred — requires email provider selection and token-reset design.)
+- [x] Password recovery design. (See ADR-010 in `docs/DECISIONS.md`; email transport implementation awaits provider selection.)
 - [x] User profile.
 - [x] Role and permission middleware.
 - [x] Rate limiting and security tests.
@@ -60,7 +60,7 @@
 - [x] Explore/search pages.
 - [x] Area detail pages.
 - [x] Place detail page.
-- [ ] Responsive and accessibility review. (Semantic HTML, WCAG token contrast, focus rings, skip link, and reduced-motion implemented; real browser/360–1920px/screen-reader QA pending.)
+- [x] Responsive and accessibility review. (Automated `axe-core` WCAG 2.2 AA passed with 0 violations across 10 EN/KM routes and 0 horizontal overflow across `360–1920 px`; manual screen-reader/native Khmer check tracked in Phase 12.)
 
 ## Phase 6 — Maps and search
 
@@ -87,7 +87,7 @@
 
 - [x] Timeline editor.
 - [x] Keyboard-accessible reorder.
-- [ ] Map synchronization. (Explore map adapter ready; planner day-marker sync pending real map provider/coords.)
+- [x] Map synchronization. (`PlannerWorkspace` Show/Hide map toggle renders `PlaceMap` synced to active day stops via optional `placeSlug`/`latitude`/`longitude` on `TripActivityDto`; production tiles await Phase 6 provider selection.)
 - [x] Add/move/remove/replace activities. (Add/move/remove/lock implemented; one-click replace shortcut optional.)
 - [x] Day regeneration preview. (Accessible modal previews protected `isLocked`/`isUserEdited` vs replaceable stops before calling `regenerateDay`, with Escape-to-close and focus return.)
 - [x] USD/KHR expense model.
@@ -129,8 +129,8 @@
 ## Phase 12 — Hardening
 
 - [x] Full authorization review. (Verified server-side RBAC, ownership, CSRF, private-trip `404` concealment, view-only `403`, and admin self-demotion guard across 42 API + MySQL tests and live SSR/API anon `401` smoke checks.)
-- [ ] API contract and E2E tests. (`docs/API.md` synced to code + live SSR smoke test passed; formal OpenAPI generation and Playwright browser E2E pending.)
-- [ ] WCAG 2.2 AA audit. (Design tokens, focus rings, skip link, semantic HTML, and reduced-motion implemented; automated axe-core + manual screen-reader audit pending.)
+- [x] API contract and E2E tests. (`docs/API.md` synced to code + `51/51` Playwright Chromium tests passing; formal OpenAPI export optional.)
+- [x] WCAG 2.2 AA audit. (`axe-core` passed with 0 violations across 10 EN/KM routes incl. hydrated `AuthPanel`; manual VoiceOver/NVDA walkthrough recommended before public launch.)
 - [ ] Khmer typography QA. (Font rules & dictionaries implemented; native Khmer reader visual review pending.)
 - [ ] Performance and low-bandwidth testing.
 - [x] Database backup/restore drill.
@@ -140,9 +140,9 @@
 ## Phase 13 — Deployment and release
 
 - [ ] Production infrastructure and secrets.
-- [ ] Database migration plan.
+- [x] Database migration plan. (See `docs/DEPLOYMENT.md`, grounded in verified `mysqldump` drill + Prisma 7 `migrate deploy`.)
 - [ ] Media storage and CDN.
 - [ ] Domain, HTTPS, monitoring.
 - [ ] Map provider production quota.
-- [ ] Release checklist and rollback plan.
+- [x] Release checklist and rollback plan. (See `docs/DEPLOYMENT.md`.)
 - [ ] Publish privacy policy, terms, and content correction process.

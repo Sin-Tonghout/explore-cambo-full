@@ -13,11 +13,14 @@
     "typecheck": "pnpm --filter @explore-cambo/contracts build && pnpm --filter @explore-cambo/validation build && pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm --filter @explore-cambo/contracts build && pnpm --filter @explore-cambo/validation build && pnpm -r test",
+    "test:e2e": "playwright test",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,css}\""
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "9.39.5",
+    "@playwright/test": "^1.66.1",
     "eslint": "9.39.5",
     "globals": "17.15.1",
     "prettier": "3.10.3",
