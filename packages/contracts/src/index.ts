@@ -573,9 +573,62 @@ export interface ReportDto {
 export interface ModerationLogDto {
   id: string;
   moderatorId: string;
+  moderatorName?: string;
   entityType: string;
   entityId: string;
   action: string;
   reason: string | null;
+  createdAt: string;
+}
+
+export interface AdminOverviewDto {
+  placesByStatus: Record<PlaceStatus, number>;
+  areasCount: number;
+  usersCount: number;
+  pendingModeration: {
+    reviews: number;
+    stories: number;
+    submissions: number;
+    total: number;
+  };
+  openReports: number;
+  mediaPendingReview: number;
+}
+
+export interface AdminUserDto {
+  id: string;
+  email: string;
+  username: string | null;
+  displayName: string;
+  status: 'active' | 'suspended' | 'deleted';
+  roles: UserRole[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaAssetDto {
+  id: string;
+  storageKey: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  creator: string | null;
+  sourceUrl: string | null;
+  license: string | null;
+  attribution: string | null;
+  rightsStatus: RightsStatus;
+  uploadedById: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogDto {
+  id: string;
+  actorId: string | null;
+  actorName: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  requestId: string | null;
   createdAt: string;
 }

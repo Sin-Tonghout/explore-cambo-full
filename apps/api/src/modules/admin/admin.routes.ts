@@ -1,10 +1,15 @@
 import { Router, type Request, type Response } from 'express';
 import type {
+  AdminOverviewDto,
+  AdminUserDto,
   ApiSuccessResponse,
+  AuditLogDto,
   CategoryDto,
   ExchangeRateDto,
   GeographyImportSummaryDto,
   InterestDto,
+  MediaAssetDto,
+  ModerationLogDto,
   PaginationMeta,
   PlaceDetailDto,
   PlaceSubmissionDto,
@@ -16,7 +21,11 @@ import type {
   VerificationRecordDto,
 } from '@explore-cambo/contracts';
 import {
+  adminListLogsQuerySchema,
+  adminListMediaQuerySchema,
   adminListPlacesQuerySchema,
+  adminListUsersQuerySchema,
+  assignUserRoleRequestSchema,
   createCategoryRequestSchema,
   createExchangeRateRequestSchema,
   createInterestRequestSchema,
@@ -29,7 +38,9 @@ import {
   placeDetailQuerySchema,
   reportDecisionRequestSchema,
   reportQueueQuerySchema,
+  updateMediaRightsRequestSchema,
   updatePlaceRequestSchema,
+  userRoleSchema,
   uuidSchema,
 } from '@explore-cambo/validation';
 import { createRequireAuth, requireRole } from '../../middleware/auth.js';
@@ -58,6 +69,16 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
 
   // Every admin route requires authentication and at least moderator or admin role.
   router.use(requireAuth, requireRole('moderator', 'admin'));
+
+  // Dashboard overview (moderator + admin)
+  router.get('/overview', async (req: Request, res: Response) => {
+    const overview = await options.adminService.getOverview();
+    const payload: ApiSuccessResponse<AdminOverviewDto> = {
+      data: overview,
+      meta: { requestId: req.requestId },
+    };
+    res.status(200).json(payload);
+  });
 
   // Geography import (admin only)
   router.post(
@@ -371,6 +392,126 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
       res.status(200).json(payload);
     },
   );
+
+  // Moderation logs (moderator + admin)
+  router.get('/moderation/logs', async (req: Request, res: Response) => {
+    const query = adminListLogsQuerySchema.parse(req.query);
+    const { items, total } = await options.adminService.listModerationLogs(query);
+    const payload: ApiSuccessResponse<ModerationLogDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  // Media rights management (moderator + admin)
+  router.get('/media', async (req: Request, res: Response) => {
+    const query = adminListMediaQuerySchema.parse(req.query);
+    const { items, total } = await options.adminService.listMedia(query);
+    const payload: ApiSuccessResponse<MediaAssetDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.patch('/media/:mediaId', csrfProtection, async (req: Request, res: Response) => {
+    const mediaId = uuidSchema.parse(req.params.mediaId);
+    const input = updateMediaRightsRequestSchema.parse(req.body);
+    const updated = await options.adminService.updateMediaRights(mediaId, input, {
+      actorId: req.auth!.userId,
+      requestId: req.requestId,
+    });
+    const payload: ApiSuccessResponse<MediaAssetDto> = {
+      data: updated,
+      meta: { requestId: req.requestId },
+    };
+    res.status(200).json(payload);
+  });
+
+  // User & role management (admin only)
+  router.get('/users', requireRole('admin'), async (req: Request, res: Response) => {
+    const query = adminListUsersQuerySchema.parse(req.query);
+    const { items, total } = await options.adminService.listUsers(query);
+    const payload: ApiSuccessResponse<AdminUserDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
+
+  router.post(
+    '/users/:userId/roles',
+    requireRole('admin'),
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const userId = uuidSchema.parse(req.params.userId);
+      const input = assignUserRoleRequestSchema.parse(req.body);
+      const updated = await options.adminService.assignUserRole(userId, input.role, {
+        actorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<AdminUserDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
+    },
+  );
+
+  router.delete(
+    '/users/:userId/roles/:roleCode',
+    requireRole('admin'),
+    csrfProtection,
+    async (req: Request, res: Response) => {
+      const userId = uuidSchema.parse(req.params.userId);
+      const roleCode = userRoleSchema.parse(req.params.roleCode);
+      const updated = await options.adminService.removeUserRole(userId, roleCode, {
+        actorId: req.auth!.userId,
+        requestId: req.requestId,
+      });
+      const payload: ApiSuccessResponse<AdminUserDto> = {
+        data: updated,
+        meta: { requestId: req.requestId },
+      };
+      res.status(200).json(payload);
+    },
+  );
+
+  // Audit logs (admin only)
+  router.get('/audit-logs', requireRole('admin'), async (req: Request, res: Response) => {
+    const query = adminListLogsQuerySchema.parse(req.query);
+    const { items, total } = await options.adminService.listAuditLogs(query);
+    const payload: ApiSuccessResponse<AuditLogDto[], PaginationMeta> = {
+      data: items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        hasMore: query.page * query.pageSize < total,
+        requestId: req.requestId,
+      },
+    };
+    res.status(200).json(payload);
+  });
 
   return router;
 }

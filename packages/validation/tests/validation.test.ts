@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assignUserRoleRequestSchema,
   bboxSchema,
   coordinatesSchema,
   createPlaceSubmissionRequestSchema,
@@ -12,6 +13,7 @@ import {
   paginationQuerySchema,
   registerRequestSchema,
   routeEstimateRequestSchema,
+  updateMediaRightsRequestSchema,
   updateProfileRequestSchema,
 } from '../src/index.js';
 
@@ -163,5 +165,19 @@ describe('shared validation schemas', () => {
         reason: 'Invalid entity type',
       }).success,
     ).toBe(false);
+  });
+
+  it('validates admin role assignment and media rights update schemas', () => {
+    expect(assignUserRoleRequestSchema.safeParse({ role: 'moderator' }).success).toBe(true);
+    expect(assignUserRoleRequestSchema.safeParse({ role: 'superadmin' }).success).toBe(false);
+
+    expect(updateMediaRightsRequestSchema.safeParse({}).success).toBe(false);
+    expect(
+      updateMediaRightsRequestSchema.safeParse({
+        rightsStatus: 'cleared',
+        license: 'CC BY 4.0',
+        attribution: 'Credit',
+      }).success,
+    ).toBe(true);
   });
 });

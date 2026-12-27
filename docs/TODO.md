@@ -106,14 +106,14 @@
 
 ## Phase 10 — Admin and moderation
 
-- [ ] Dashboard.
-- [ ] Geography management.
-- [ ] Place and translation management.
-- [ ] Media and rights management.
-- [ ] User/role management.
-- [ ] Moderation queues.
-- [ ] Audit logs.
-- [ ] Admin authorization tests.
+- [x] Dashboard.
+- [ ] Geography management. (API validator/importer/CLI built; web UI import screen pending.)
+- [ ] Place and translation management. (API CRUD + admin table built; web UI create/edit form pending.)
+- [x] Media and rights management. (Metadata & clearance gate + UI built; binary object-storage uploads deferred to Phase 13.)
+- [x] User/role management.
+- [x] Moderation queues.
+- [x] Audit logs.
+- [x] Admin authorization tests.
 
 ## Phase 11 — Mobile
 

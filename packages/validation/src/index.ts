@@ -8,6 +8,7 @@ import {
   PLACE_STATUSES,
   REPORT_ENTITY_TYPES,
   REPORT_STATUSES,
+  RIGHTS_STATUSES,
   ROUTE_MODES,
   SUPPORTED_LOCALES,
   TRIP_PACES,
@@ -32,6 +33,7 @@ export const expenseStatusSchema = z.enum(EXPENSE_STATUSES);
 export const moderationStatusSchema = z.enum(MODERATION_STATUSES);
 export const reportStatusSchema = z.enum(REPORT_STATUSES);
 export const reportEntityTypeSchema = z.enum(REPORT_ENTITY_TYPES);
+export const rightsStatusSchema = z.enum(RIGHTS_STATUSES);
 
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -677,3 +679,42 @@ export type ModerationQueueQuery = z.infer<typeof moderationQueueQuerySchema>;
 export type ModerationDecisionRequestInput = z.infer<typeof moderationDecisionRequestSchema>;
 export type ReportQueueQuery = z.infer<typeof reportQueueQuerySchema>;
 export type ReportDecisionRequestInput = z.infer<typeof reportDecisionRequestSchema>;
+
+export const adminListUsersQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  role: userRoleSchema.optional(),
+});
+
+export const assignUserRoleRequestSchema = z
+  .object({
+    role: userRoleSchema,
+  })
+  .strict();
+
+export const adminListLogsQuerySchema = paginationQuerySchema.extend({
+  entityType: z.string().trim().max(64).optional(),
+  action: z.string().trim().max(100).optional(),
+});
+
+export const adminListMediaQuerySchema = paginationQuerySchema.extend({
+  rightsStatus: rightsStatusSchema.optional(),
+});
+
+export const updateMediaRightsRequestSchema = z
+  .object({
+    rightsStatus: rightsStatusSchema.optional(),
+    creator: z.string().trim().max(200).nullable().optional(),
+    sourceUrl: safeUrlSchema.nullable().optional(),
+    license: z.string().trim().max(200).nullable().optional(),
+    attribution: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict()
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+
+export type AdminListUsersQuery = z.infer<typeof adminListUsersQuerySchema>;
+export type AssignUserRoleRequestInput = z.infer<typeof assignUserRoleRequestSchema>;
+export type AdminListLogsQuery = z.infer<typeof adminListLogsQuerySchema>;
+export type AdminListMediaQuery = z.infer<typeof adminListMediaQuerySchema>;
+export type UpdateMediaRightsRequestInput = z.infer<typeof updateMediaRightsRequestSchema>;
