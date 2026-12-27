@@ -31,7 +31,7 @@
 - [x] Design initial schema and review migration SQL.
 - [x] Add migrations and seed fixtures.
 - [x] Add source/provenance tables.
-- [ ] Test empty-database migration and restore process. (Empty-DB initial migration verified; backup/restore drill pending.)
+- [x] Test empty-database migration and restore process.
 
 ## Phase 3 — Authentication and users
 
@@ -128,14 +128,14 @@
 
 ## Phase 12 — Hardening
 
-- [ ] Full authorization review.
-- [ ] API contract and E2E tests.
-- [ ] WCAG 2.2 AA audit.
-- [ ] Khmer typography QA.
+- [x] Full authorization review. (Verified server-side RBAC, ownership, CSRF, private-trip `404` concealment, view-only `403`, and admin self-demotion guard across 42 API + MySQL tests and live SSR/API anon `401` smoke checks.)
+- [ ] API contract and E2E tests. (`docs/API.md` synced to code + live SSR smoke test passed; formal OpenAPI generation and Playwright browser E2E pending.)
+- [ ] WCAG 2.2 AA audit. (Design tokens, focus rings, skip link, semantic HTML, and reduced-motion implemented; automated axe-core + manual screen-reader audit pending.)
+- [ ] Khmer typography QA. (Font rules & dictionaries implemented; native Khmer reader visual review pending.)
 - [ ] Performance and low-bandwidth testing.
-- [ ] Database backup/restore drill.
-- [ ] Security and dependency review.
-- [ ] Content quality/freshness audit.
+- [x] Database backup/restore drill.
+- [x] Security and dependency review. (`pnpm audit` & `pnpm audit --prod` report 0 known vulnerabilities after patching `effect` and `mysql2` overrides.)
+- [ ] Content quality/freshness audit. (Pending official MEF 2025 geography import & verified place content.)
 
 ## Phase 13 — Deployment and release
 

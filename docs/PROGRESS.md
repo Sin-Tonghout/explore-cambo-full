@@ -3,34 +3,35 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-27  
-**Current phase:** Phase 10 — Admin and moderation (core API + bilingual `/[locale]/admin` dashboard complete; UI forms for geography import & place/translation editing pending) — ready for **Phase 12 — Hardening** (note: Phase 11 Mobile starts after web/API stabilization per **ADR-001**)
+**Current phase:** Core platform (Phases 0–10) + Phase 12 automated hardening complete — remaining items require **external data/providers, browser/manual QA, or deployment decisions**
 
 ---
 
 ## Completed and verified
 
-### Phase 0–9 (committed: `456d29c`, `460db01`, `24d8a2a`, `f15f24e`, `b44076e`, `772f69e`, `bff785f`, `15f9b5c`, `79fd0ec`)
+### Phase 0–10 (committed: `456d29c`, `460db01`, `24d8a2a`, `f15f24e`, `b44076e`, `772f69e`, `bff785f`, `15f9b5c`, `79fd0ec`, `968e865`)
 - Monorepo (`packages/contracts`, `packages/validation`, `apps/api`, `apps/web`), ESLint, Prettier, CI workflow, AMPPS MySQL `8.0.43` + Prisma ORM 7 LTS (`7.10.1`, **ADR-007**).
-- Auth/CSRF/rate-limit/RBAC (**ADR-008**), geography validator/importer/API, places/provenance/admin CRUD, bilingual (`en`/`km`) discovery web, MapLibre GL adapter + `bbox` filter + routing boundary (**ADR-005**).
+- Auth/CSRF/rate-limit/RBAC (**ADR-008**), geography validator/importer/CLI/API, places/provenance/admin CRUD, bilingual (`en`/`km`) discovery web, MapLibre GL adapter + `bbox` filter + routing boundary (**ADR-005**).
 - Deterministic recommendation engine + transactional trips API (`expectedVersion` optimistic concurrency + locked/user-edited preservation, **ADR-004**).
 - Budgets/USD↔KHR calculator/exchange rates, trip duplicate & revocable SHA-256 share links, bilingual Planner & Shared Trip UI.
 - Community favorites, reviews, stories, place submissions, reports, moderation queues, and bilingual `/saved`, `/stories`, `/stories/[slug]`, and Place Detail reviews/favorites UI.
+- Admin overview stats, user/role management (prevents self-demotion & last-admin removal), media rights clearance gate, audit/moderation logs, and bilingual `/[locale]/admin` dashboard UI.
 
-### Phase 10 — Admin and moderation
-- Extended `packages/contracts` and `packages/validation`:
-  - DTOs: `AdminOverviewDto`, `AdminUserDto`, `MediaAssetDto`, `AuditLogDto`, plus `moderatorName?` on `ModerationLogDto`.
-  - Strict Zod schemas: `adminListUsersQuerySchema`, `assignUserRoleRequestSchema`, `adminListLogsQuerySchema`, `adminListMediaQuerySchema`, `updateMediaRightsRequestSchema` (+ validation unit tests).
-- Extended `apps/api/src/modules/admin/` (`admin.service.ts`, `admin.routes.ts`):
-  - `GET /api/v1/admin/overview` (moderator + admin): place counts by status, areas, active users, pending moderation counts, open reports, media pending review.
-  - `GET /api/v1/admin/moderation/logs` (moderator + admin).
-  - `GET /api/v1/admin/media` and `PATCH /api/v1/admin/media/:mediaId` (moderator + admin, CSRF): enforces **both** `license` and `attribution` before allowing `rightsStatus: 'cleared'`.
-  - `GET /api/v1/admin/users`, `POST /api/v1/admin/users/:userId/roles`, `DELETE /api/v1/admin/users/:userId/roles/:roleCode` (admin only, CSRF): blocks self-demotion from `admin` and removing the last remaining `admin`; writes `audit_logs`.
-  - `GET /api/v1/admin/audit-logs` (admin only).
-- Added live MySQL integration test suite `apps/api/tests/admin.integration.test.ts` verifying strict traveler vs moderator vs admin RBAC, overview metrics, role assign/remove + self-demotion protection, media rights clearance gate, and audit log entries.
-- Built bilingual Admin & Moderation dashboard (`apps/web`):
-  - Full `en`/`km` `admin` dictionary keys.
-  - `src/lib/api/admin-client.ts` (cookie + CSRF browser client).
-  - `src/components/admin/admin-workspace.tsx` mounted at `/[locale]/admin` (role-gated via `/users/me`, `AuthPanel` when signed out, explicit access-denied panel for travelers, Overview stats, Places table, Moderation queues for reviews/stories/submissions/reports, Media rights tab, admin-only Users & Roles manager, admin-only Audit logs table).
+### Phase 12 — Hardening (automated verification & fixes)
+- **Database backup & restore drill (closes Phase 2 item too):**
+  - Dumped `explore_cambo` via `mysqldump --single-transaction --routines --triggers` (`52,563 bytes`).
+  - Restored into disposable `explore_cambo_restore_drill` DB (`utf8mb4_unicode_ci`).
+  - Verified identical table count (`35 === 35`) and seeded system roles (`traveler,moderator,admin`).
+  - Dropped temporary DB and removed temporary SQL dump immediately afterward.
+- **Security & dependency review (`pnpm audit`):**
+  - Initial full audit caught 2 high-severity transitive devDependencies inside `prisma@7.10.1`: `effect <=3.22.0` (`GHSA-7589-6fvf-x4pw`) and `mysql2 <=3.24.6` (`GHSA-f763-mv98-7rv9`). Production audit (`pnpm audit --prod`) already had 0 findings.
+  - Added semver-compatible `overrides` in `pnpm-workspace.yaml`: `effect: ">=3.22.1 <4"` and `mysql2: ">=3.25.0 <4"`.
+  - Re-ran `pnpm install`, `pnpm audit` (**`No known vulnerabilities found`**), `prisma migrate status`, full MySQL test suite (**42/42 PASS**), `pnpm format:check`, `pnpm lint`, and `pnpm typecheck`.
+- **Live API + bilingual SSR smoke verification:**
+  - Confirmed API `/api/v1/health` returns `200` with `database.status: "connected"`, `x-request-id`, `x-content-type-options`, and no `x-powered-by`.
+  - Confirmed anonymous requests to `/api/v1/users/me`, `/api/v1/trips`, and `/api/v1/admin/overview` return `401`.
+  - Confirmed all bilingual web routes return expected status/content with no `x-powered-by`: `/`, `/en`, `/km`, `/en/explore?q=angkor&view=map`, `/km/explore?view=map`, `/en/planner`, `/km/planner`, `/en/saved`, `/km/saved`, `/en/stories`, `/km/stories`, `/en/admin`, `/km/admin`, `/en/shared/invalid-...`, `/en/areas/000...`, `/en/places/does-not-exist`.
+- **Documentation sync:** Rewrote [docs/API.md](API.md) so every implemented `/api/v1` endpoint, envelope, status code, auth/CSRF rule, and RBAC boundary matches the actual codebase.
 
 ---
 
@@ -38,39 +39,42 @@
 
 | Command | Result | Notes |
 |---|---|---|
-| `pnpm format` / `format:check` | PASS | All matched files formatted |
+| MySQL backup/restore drill | PASS | `35/35` tables and `traveler,moderator,admin` matched; drill DB & dump cleaned up |
+| `pnpm audit --prod` | PASS | `No known vulnerabilities found` |
+| `pnpm audit` (after overrides) | PASS | `No known vulnerabilities found` |
+| Live API + SSR smoke script | PASS | All security-header, anon-`401`, and 16 bilingual route probes passed |
+| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **42/42** tests across 12 files (post-override verification) |
+| `prisma migrate status` | PASS | `Database schema is up to date!` |
+| `pnpm format:check` | PASS | All matched files formatted |
 | `pnpm lint` | PASS | 0 errors, 0 warnings |
 | `pnpm typecheck` | PASS | `contracts`, `validation`, `api`, `web` |
-| `pnpm test` (sandboxed) | PASS | `packages/validation` (10/10) + `apps/api` unit tests (31/31; 11 DB integration skipped without `RUN_DB_TESTS=1`) |
-| `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` | PASS | **42/42** API tests across 12 files (including full MySQL admin RBAC, role safety, media rights gate, and audit logs) |
-| `pnpm --filter @explore-cambo/api build` | PASS | Generated Prisma client + compiled `dist/` |
-| `pnpm --filter @explore-cambo/web build` (with network) | PASS | Compiled in 2.9s, TS in 3.0s, all 15 routes generated including `/en/admin` and `/km/admin` |
 
 ---
 
-## Known limitations / open decisions
+## Remaining items (need user decisions, data, or manual QA)
 
-1. **Admin UI forms pending**: Geography JSON import UI and Place/Translation create/edit forms in `/[locale]/admin` are not yet built (API endpoints and CLI importer are ready).
-2. **Binary media uploads** (object storage, MIME/signature validation) deferred to Phase 13 / deployment setup.
-3. **Planner map sync & pre-apply day regeneration diff modal** remain unchecked in Phase 8.
-4. **Licensed map tile/style & routing providers** (**ADR-005**, Phase 6) still pending user provider selection and restricted production API keys.
-5. **Actual MEF 2025 geography dataset file** (Phase 4) not yet downloaded/verified/imported.
-6. **Browser responsive & accessibility QA** (Phase 5/8/9/10) not yet visually walked through (`360–1920 px`, native Khmer reader review, real keyboard/screen-reader audit).
-7. **Password recovery design** (Phase 3) and **backup/restore drill** (Phase 2) remain open.
-8. **ESLint deprecation notice**: `pnpm` warns `eslint@9.39.5` is deprecated.
-9. **Prisma 8 upgrade prompt**: do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**).
+1. **Official data import (Phase 4):** Download & verify the MEF 2025 Cambodia Geographical List and import via `pnpm --filter @explore-cambo/api geography:import <file.json> --dry-run`.
+2. **External providers (user choices):**
+   - Licensed **MapLibre tile/style provider** and **routing provider** (**ADR-005**).
+   - **Email provider** for password recovery design (Phase 3).
+   - **Production hosting / object storage** for binary media uploads & CDN (Phase 13).
+3. **Browser & manual QA (Phase 5/12):**
+   - Playwright E2E tests & automated `axe-core` WCAG 2.2 AA audit.
+   - Visual responsive walkthrough (`360, 390, 768, 1024, 1440, 1920 px`) and native Khmer reader typography review.
+   - Low-bandwidth performance testing and real content freshness audit once places are loaded.
+4. **Optional UI polish left unchecked:**
+   - Admin web UI forms for geography import and place/translation create/edit.
+   - Planner day-marker map sync and pre-apply day regeneration diff preview modal.
+   - Self-hosted fonts in `apps/web` for fully offline/deterministic Next.js builds.
+5. **Phase 11 — Mobile (Expo / React Native):** Ready to start only after the user approves API contract stability and completes web QA (**ADR-001**).
+6. **Maintenance note:** Do **not** upgrade Prisma `7.10.1` to `8.0.1` while on AMPPS MySQL `8.0.43` (**ADR-007**); `eslint@9.39.5` shows a deprecation notice (revisit when `typescript-eslint` supports ESLint 10 cleanly).
 
 ---
 
 ## Exact next steps
 
-1. **Hardening & Quality (Phase 12) — highest-leverage next items before Mobile (Phase 11):**
-   - Run a **database backup & restore drill** on AMPPS MySQL `explore_cambo` (verifying `mysqldump` -> restore into disposable DB -> table/row check) to close the Phase 2 item.
-   - Add **OpenAPI/contract sanity check** and **security/dependency audit** (`pnpm audit`).
-   - Run **live browser/Playwright smoke & accessibility checks** across `/en`, `/km`, `/en/explore`, `/km/explore`, `/en/planner`, `/en/stories`, `/en/saved`, `/en/admin` at `360 px` and desktop widths.
-   - Complete any remaining UI polish (Admin place/translation form, Planner day regeneration diff preview, offline self-hosted fonts if desired).
-2. **Data & Providers (user input needed when ready):**
-   - Download & verify the official MEF 2025 Cambodia Geographical List and import via `pnpm --filter @explore-cambo/api geography:import <file.json> --dry-run`.
-   - Select licensed MapLibre tile/style provider and routing provider (**ADR-005**).
-   - Select email provider for password recovery and hosting provider for Phase 13 deployment.
-3. **Phase 11 — Mobile (Expo / React Native)** only after web/API hardening is complete (**ADR-001**).
+Ask the user which track to prioritize next:
+- **Track A — Real Data:** Import the official MEF 2025 Cambodia Geographical List + first curated, source-verified destinations.
+- **Track B — UI Polish & Browser E2E:** Add Playwright + `axe-core` E2E tests, Admin Place/Translation editor form, and Planner regeneration diff preview.
+- **Track C — Mobile (Phase 11):** Confirm API stability and scaffold `apps/mobile` with Expo / React Native.
+- **Track D — Deployment Prep (Phase 13):** Set up production hosting, HTTPS/cookies, object storage, privacy policy/terms, and release checklist.
