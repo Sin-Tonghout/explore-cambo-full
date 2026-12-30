@@ -249,6 +249,8 @@ export const enDictionary: Dictionary = {
     noProvincesNote:
       'No official provinces are imported yet. You can still create a blank trip and add custom stops.',
     durationDaysLabel: 'Days',
+    dayCountUnit: 'day(s)',
+    transportCategory: 'Transport',
     startDateLabel: 'Start date',
     paceLabel: 'Pace',
     paceRelaxed: 'Relaxed (2 stops/day)',

@@ -205,6 +205,8 @@ export interface Dictionary {
     destinationLabel: string;
     noProvincesNote: string;
     durationDaysLabel: string;
+    dayCountUnit: string;
+    transportCategory: string;
     startDateLabel: string;
     paceLabel: string;
     paceRelaxed: string;

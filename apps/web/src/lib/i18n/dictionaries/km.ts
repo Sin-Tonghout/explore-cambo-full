@@ -235,6 +235,8 @@ export const kmDictionary: Dictionary = {
     destinationLabel: 'តំបន់គោលដៅ',
     noProvincesNote: 'មិនទាន់មានខេត្តផ្លូវការត្រូវបាននាំចូលទេ។ អ្នកនៅតែអាចបង្កើតផែនការទទេបាន។',
     durationDaysLabel: 'ចំនួនថ្ងៃ',
+    dayCountUnit: '\u1790\u17D2\u1784\u17C3',
+    transportCategory: '\u1780\u17B6\u179A\u178A\u17B9\u1780\u1787\u1789\u17D2\u1787\u17BC\u1793',
     startDateLabel: 'ថ្ងៃចាប់ផ្តើម',
     paceLabel: 'ល្បឿនធ្វើដំណើរ',
     paceRelaxed: 'ស្រួលៗ (2 កន្លែង/ថ្ងៃ)',

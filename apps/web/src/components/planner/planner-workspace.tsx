@@ -626,7 +626,7 @@ export function PlannerWorkspace({
                           activeTrip?.id === trip.id ? 'text-ivory-50/80' : 'text-muted'
                         }`}
                       >
-                        {trip.dayCount} {dictionary.planner.durationDaysLabel} · v{trip.version}
+                        {trip.dayCount} {dictionary.planner.dayCountUnit} · v{trip.version}
                       </span>
                     </button>
                   </li>
@@ -1215,7 +1215,7 @@ export function PlannerWorkspace({
                         <div>
                           <p className="font-medium text-foreground">{exp.description}</p>
                           <p className="text-xs text-muted">
-                            {exp.category} ·{' '}
+                            {exp.category.toLowerCase() === 'transport' ? dictionary.planner.transportCategory : exp.category} ·{' '}
                             {exp.splitType === 'shared'
                               ? dictionary.planner.sharedLabel
                               : dictionary.planner.perPersonLabel}{' '}
