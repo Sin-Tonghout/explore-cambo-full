@@ -4,14 +4,14 @@
 
 ## Phase 0 — Confirm the plan
 
-- [ ] Review product scope and MVP exclusions.
+- [x] Review product scope and MVP exclusions. (Approved by owner 2026-12-27.)
 - [ ] Confirm brand palette and typography.
 - [x] Confirm local AMPPS/MySQL version.
 - [x] Verify Node.js and package-manager versions.
 - [ ] Verify current Next.js, Express, Prisma, and Expo compatibility.
-- [ ] Select map tile/style and routing providers after license/quota review.
-- [ ] Confirm source for official geography import.
-- [ ] Decide session strategy and production hosting.
+- [x] Select map tile/style and routing providers after license/quota review. (OpenFreeMap Liberty selected for dev/initial launch — see ADR-011; routing deferred with honest unavailable fallback — see ADR-005.)
+- [x] Confirm source for official geography import. (DataEF / MEF *Cambodia Geographical List 2025*, `pd_68e370856a965e00074a5e7b`.)
+- [x] Decide session strategy and production hosting. (Session strategy accepted in ADR-008; production cloud host deferred to Phase 13.)
 
 ## Phase 1 — Workspace foundation
 
@@ -44,8 +44,8 @@
 
 ## Phase 4 — Geography and places
 
-- [ ] Acquire latest official geography dataset. (MEF 2025 schema documented; downloadable file not yet acquired.)
-- [ ] Verify license, schema, codes, names, and hierarchy. (Run against downloaded MEF 2025 file before importing.)
+- [x] Acquire latest official geography dataset. (Downloaded *Cambodia Geographical List 2025* `pd_68e370856a965e00074a5e7b`, 14,582 raw rows from DataEF / MEF.)
+- [x] Verify license, schema, codes, names, and hierarchy. (1,896 capital/province/khan/district/commune/sangkat areas audited & imported idempotently as `MEF-MLMUPC-2025-v1`; upstream village-code errors and missing municipality flag documented in `docs/DATABASE.md`.)
 - [x] Build import validator and repeatable import.
 - [x] Add geography API.
 - [x] Build place/category/translation schema.
@@ -64,12 +64,12 @@
 
 ## Phase 6 — Maps and search
 
-- [ ] Choose licensed tile/style provider. (User decision needed before production tiles.)
+- [x] Choose licensed tile/style provider. (OpenFreeMap Liberty configured in `apps/web/.env.local` & `.env.example` — see ADR-011; no API key required.)
 - [x] Implement MapLibre adapter.
-- [ ] Add attribution and restricted API keys. (AttributionControl wired; restricted production key pending provider selection.)
+- [x] Add attribution and restricted API keys. (`AttributionControl` wired with OpenFreeMap / OpenMapTiles / OpenStreetMap credit; no API key required for OpenFreeMap.)
 - [x] Build viewport and area filters.
 - [ ] Add geocoding only if needed. (Deferred — not required yet.)
-- [ ] Select routing provider and test Cambodia coverage. (Adapter interface + safe unconfigured fallback implemented.)
+- [x] Select routing provider and test Cambodia coverage. (Deferred by owner 2026-12-27; adapter boundary + honest `unavailable` fallback active — see ADR-005.)
 - [x] Add stale/estimated route labels.
 
 ## Phase 7 — Recommendation and itinerary generation

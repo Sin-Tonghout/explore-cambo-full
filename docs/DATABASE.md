@@ -105,6 +105,16 @@ For the initial release:
 
 Do not assume a district-only filter covers all relevant administrative types.
 
+### Verified official dataset import: `MEF-MLMUPC-2025-v1` (2026-12-27)
+
+- **Source:** *Cambodia Geographical List 2025* (`pd_68e370856a965e00074a5e7b`), constructed by MLMUPC with MoI approval and published on DataEF / Ministry of Economy and Finance (`https://data.mef.gov.kh/api/v1/public-datasets/pd_68e370856a965e00074a5e7b`).
+- **Imported locally:** **1,896 areas** — 1 capital (`"12"` Phnom Penh), 24 provinces (`"01"`–`"25"` excluding `"12"`), 14 khans, 196 districts, and 1,661 communes/sangkats. Leading zeroes are preserved as strings. Re-running `--dry-run` reports `createdCount: 0, updatedCount: 1896`.
+- **Source data audit findings (why villages and `municipality` subtype were deferred):**
+  1. `village_code` has **54 duplicate codes** and **43 commune-prefix mismatches** in the raw upstream CSV (e.g., commune `021405` listing `02140401`–`02140410`). Villages are intentionally excluded until upstream corrects the codes or MLMUPC confirms replacements.
+  2. Neither `pd_68e370856a965e00074a5e7b` nor the companion District List (`pd_66a8603800604c000123e145`) exposes an explicit `municipality` (`ក្រុង`) type flag, so non-capital level-2 units are imported honestly as `district` rather than guessing `municipality` from names.
+  3. 1 district (`1212`: `Preaek Pnov` vs `Praek Pnov`) and 11 communes have minor English spelling variants across rows; Khmer names are consistent. The converter selects the most frequent English spelling deterministically.
+- **License note:** DataEF marks this as official government master data, without a machine-readable SPDX license tag in the JSON metadata — confirm formal redistribution terms before public commercial launch.
+
 ## 6. Itinerary concurrency
 
 - Increment `trips.version` on successful mutation.

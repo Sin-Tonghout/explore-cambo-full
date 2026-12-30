@@ -91,6 +91,16 @@ Record important decisions here. Each entry should include context, decision, co
 - **Consequences:** Ready to implement cleanly as soon as the project owner selects a transactional email provider and sender domain.
 - **References:** `docs/SECURITY.md` §2, ADR-008.
 
+## ADR-011 — OpenFreeMap Liberty style for MapLibre dev & initial launch
+
+- **Status:** Accepted
+- **Date:** 2026-12-27
+- **Context:** Explore Cambo needs interactive MapLibre vector tiles with Cambodia coverage and visible attribution without blocking local development or early launch behind a paid API key.
+- **Decision:** Use **OpenFreeMap** (`https://tiles.openfreemap.org/styles/liberty`) as the default `NEXT_PUBLIC_MAP_STYLE_URL`, with explicit attribution (`OpenFreeMap © OpenMapTiles Data from OpenStreetMap`) rendered via MapLibre's `AttributionControl`. Keep the style URL configurable so we can move to a self-hosted OpenMapTiles server or commercial provider later without changing UI code. Road routing remains unconfigured with an honest `unavailable` fallback (**ADR-005**).
+- **Alternatives considered:** MapTiler / Stadia Maps (require API keys and quota monitoring upfront); leaving tiles blank permanently.
+- **Consequences:** Works immediately with zero API keys; monitor OpenFreeMap uptime/fair-use limits before high-traffic production launch and self-host tiles if SLA guarantees are needed.
+- **References:** ADR-005, `apps/web/src/components/map/place-map.tsx`.
+
 ## How to add a decision
 
 ```md

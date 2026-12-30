@@ -51,99 +51,95 @@ export class GeographyImporter {
       };
     }
 
-    const summary = await this.prisma.$transaction(async (tx) => {
-      const source = await tx.geographySource.upsert({
-        where: { versionLabel: input.source.versionLabel },
-        update: {
-          publisher: input.source.publisher,
-          title: input.source.title,
-          sourceUrl: input.source.sourceUrl ?? null,
-          license: input.source.license ?? null,
-          publishedAt: input.source.publishedAt ? new Date(input.source.publishedAt) : null,
-          effectiveFrom: input.source.effectiveFrom ? new Date(input.source.effectiveFrom) : null,
-        },
-        create: {
-          versionLabel: input.source.versionLabel,
-          publisher: input.source.publisher,
-          title: input.source.title,
-          sourceUrl: input.source.sourceUrl ?? null,
-          license: input.source.license ?? null,
-          publishedAt: input.source.publishedAt ? new Date(input.source.publishedAt) : null,
-          effectiveFrom: input.source.effectiveFrom ? new Date(input.source.effectiveFrom) : null,
-        },
-      });
-
-      const codeToId = new Map<string, string>();
-      let createdCount = 0;
-      let updatedCount = 0;
-
-      for (const area of validation.orderedAreas) {
-        const parentId = area.parentCode ? (codeToId.get(area.parentCode) ?? null) : null;
-        if (area.parentCode && !parentId) {
-          throw new ApiError(
-            500,
-            'INTERNAL_ERROR',
-            `Topological order error: parent "${area.parentCode}" missing.`,
-          );
-        }
-
-        const existing = await tx.administrativeArea.findUnique({
-          where: {
-            sourceId_officialCode: {
-              sourceId: source.id,
-              officialCode: area.officialCode,
-            },
-          },
-          select: { id: true },
-        });
-
-        const saved = await tx.administrativeArea.upsert({
-          where: {
-            sourceId_officialCode: {
-              sourceId: source.id,
-              officialCode: area.officialCode,
-            },
-          },
+    const summary = await this.prisma.$transaction(
+      async (tx) => {
+        const source = await tx.geographySource.upsert({
+          where: { versionLabel: input.source.versionLabel },
           update: {
-            nameEn: area.nameEn,
-            nameKm: area.nameKm,
-            areaType: area.areaType,
-            parentId,
-            effectiveFrom: area.effectiveFrom ? new Date(area.effectiveFrom) : null,
-            effectiveTo: area.effectiveTo ? new Date(area.effectiveTo) : null,
-            isActive: area.isActive ?? true,
+            publisher: input.source.publisher,
+            title: input.source.title,
+            sourceUrl: input.source.sourceUrl ?? null,
+            license: input.source.license ?? null,
+            publishedAt: input.source.publishedAt ? new Date(input.source.publishedAt) : null,
+            effectiveFrom: input.source.effectiveFrom ? new Date(input.source.effectiveFrom) : null,
           },
           create: {
-            sourceId: source.id,
-            officialCode: area.officialCode,
-            nameEn: area.nameEn,
-            nameKm: area.nameKm,
-            areaType: area.areaType,
-            parentId,
-            effectiveFrom: area.effectiveFrom ? new Date(area.effectiveFrom) : null,
-            effectiveTo: area.effectiveTo ? new Date(area.effectiveTo) : null,
-            isActive: area.isActive ?? true,
+            versionLabel: input.source.versionLabel,
+            publisher: input.source.publisher,
+            title: input.source.title,
+            sourceUrl: input.source.sourceUrl ?? null,
+            license: input.source.license ?? null,
+            publishedAt: input.source.publishedAt ? new Date(input.source.publishedAt) : null,
+            effectiveFrom: input.source.effectiveFrom ? new Date(input.source.effectiveFrom) : null,
           },
-          select: { id: true },
         });
 
-        if (existing) {
-          updatedCount += 1;
-        } else {
-          createdCount += 1;
+        const existingRows = await tx.administrativeArea.findMany({
+          where: { sourceId: source.id },
+          select: { id: true, officialCode: true },
+        });
+        const existingByCode = new Map(existingRows.map((row) => [row.officialCode, row.id]));
+        const codeToId = new Map<string, string>();
+        let createdCount = 0;
+        let updatedCount = 0;
+
+        for (const area of validation.orderedAreas) {
+          const parentId = area.parentCode ? (codeToId.get(area.parentCode) ?? null) : null;
+          if (area.parentCode && !parentId) {
+            throw new ApiError(
+              500,
+              'INTERNAL_ERROR',
+              `Topological order error: parent "${area.parentCode}" missing.`,
+            );
+          }
+
+          const existingId = existingByCode.get(area.officialCode);
+
+          if (existingId) {
+            await tx.administrativeArea.update({
+              where: { id: existingId },
+              data: {
+                nameEn: area.nameEn,
+                nameKm: area.nameKm,
+                areaType: area.areaType,
+                parentId,
+                effectiveFrom: area.effectiveFrom ? new Date(area.effectiveFrom) : null,
+                effectiveTo: area.effectiveTo ? new Date(area.effectiveTo) : null,
+                isActive: area.isActive ?? true,
+              },
+            });
+            updatedCount += 1;
+            codeToId.set(area.officialCode, existingId);
+          } else {
+            const created = await tx.administrativeArea.create({
+              data: {
+                sourceId: source.id,
+                officialCode: area.officialCode,
+                nameEn: area.nameEn,
+                nameKm: area.nameKm,
+                areaType: area.areaType,
+                parentId,
+                effectiveFrom: area.effectiveFrom ? new Date(area.effectiveFrom) : null,
+                effectiveTo: area.effectiveTo ? new Date(area.effectiveTo) : null,
+                isActive: area.isActive ?? true,
+              },
+              select: { id: true },
+            });
+            createdCount += 1;
+            codeToId.set(area.officialCode, created.id);
+          }
         }
 
-        codeToId.set(area.officialCode, saved.id);
-      }
-
-      return {
-        dryRun: false,
-        versionLabel: source.versionLabel,
-        totalReceived: validation.orderedAreas.length,
-        createdCount,
-        updatedCount,
-      } satisfies GeographyImportSummaryDto;
-    });
+        return {
+          dryRun: false,
+          versionLabel: source.versionLabel,
+          totalReceived: validation.orderedAreas.length,
+          createdCount,
+          updatedCount,
+        } satisfies GeographyImportSummaryDto;
+      },
+      { timeout: 120_000, maxWait: 10_000 },
+    );
 
     await recordAuditLog(this.prisma, {
       actorId: context.actorId ?? null,

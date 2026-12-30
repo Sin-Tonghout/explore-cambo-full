@@ -3,7 +3,7 @@
 > **How to resume in a new chat:** Read `docs/PROGRESS.md`, `docs/TODO.md`, and `docs/DECISIONS.md` first, then continue from **Exact next steps**.
 
 **Last updated:** 2026-12-27  
-**Current phase:** All locally buildable & testable items across Phases 0–10, Phase 12, and Phase 13 runbooks complete — remaining unchecked items require **external data/providers, human/device QA, or owner decisions**
+**Current phase:** Phase 4 official MEF 2025 geography imported (`1,896` areas) & OpenFreeMap configured (**ADR-011**) — remaining items require **verified destination content, owner design/API sign-offs, human/field QA, or Phase 11/13 choices**
 
 ---
 
@@ -44,6 +44,13 @@
   - **Playwright + `axe-core` E2E & WCAG 2.2 AA audit (Phase 5 & 12):** Added `@playwright/test@1.66.1` and `@axe-core/playwright@4.14.1` (Apache-2.0 / MPL-2.0), [playwright.config.ts](../playwright.config.ts), [e2e/explore-cambo.spec.ts](../e2e/explore-cambo.spec.ts), and `pnpm test:e2e`. All **51/51** Chromium tests passed (0 `axe-core` violations on 10 EN/KM routes including hydrated `AuthPanel`; 0 horizontal overflow on 36 route × viewport combinations across `360–1920 px`).
   - **Deployment, migration & rollback runbook (Phase 13):** Added [DEPLOYMENT.md](DEPLOYMENT.md) with env/secret checklist, expand-then-contract Prisma 7 `migrate deploy` + `mysqldump` backup procedure, release checklist, and app/DB rollback plan.
 
+### Phase 4 & Phase 6 — Official MEF 2025 Geography Import & OpenFreeMap Setup
+- **Official dataset acquisition & audit:** Downloaded all `14,582` rows of *Cambodia Geographical List 2025* (`pd_68e370856a965e00074a5e7b`) from DataEF / MEF (MLMUPC + MoI). Documented exact upstream anomalies in [DATABASE.md](DATABASE.md) (`54` duplicate village codes, `43` commune-prefix mismatches, missing explicit `municipality` flag, minor English spelling variants on district `1212` & 11 communes).
+- **Batched transactional importer:** Refactored [geography.importer.ts](../apps/api/src/modules/geography/geography.importer.ts) to preload existing areas per source inside the transaction (`timeout: 120_000, maxWait: 10_000`) instead of N+1 `findUnique` + `upsert` calls.
+- **Verified idempotent import:** Dry-run & apply imported **`1,896` areas** (`1` capital `"12"`, `24` provinces `"01"`–`"25"`, `14` khans, `196` districts, `1,661` communes/sangkats) into local MySQL as `MEF-MLMUPC-2025-v1`. Re-running `--dry-run` returned `createdCount: 0, updatedCount: 1896`.
+- **OpenFreeMap configured (ADR-011):** Verified `https://tiles.openfreemap.org/styles/liberty` returns `200` (`version: 8`, `sources: ['ne2_shaded', 'openmaptiles']`), updated [.env.example](../.env.example), created gitignored `apps/web/.env.local` with OpenFreeMap style + attribution, and logged **ADR-011** in [DECISIONS.md](DECISIONS.md).
+- **Owner decisions recorded:** MVP scope & exclusions approved; routing kept as honest `unavailable` fallback until launch; email provider for password recovery (**ADR-010**) deferred until production hosting is selected.
+
 ---
 
 ## Verification results (exact commands run)
@@ -63,6 +70,10 @@
 | `pnpm --filter @explore-cambo/web build` | PASS | Next.js `16.5.3` compiled & generated `15/15` static/SSG pages |
 | `RUN_DB_TESTS=1 pnpm --filter @explore-cambo/api test` (after `TripActivityDto` map fields) | PASS | **42/42** tests across 12 files |
 | `pnpm test:e2e` (Playwright Chromium + `axe-core`, `http://localhost:3000`) | PASS | **51/51** passed (0 WCAG 2.2 AA violations across 10 routes; 0 overflow across `360–1920 px`) |
+| `geography:import mef-2025-import.json --dry-run` (1st run) | PASS | `totalReceived: 1896, createdCount: 1896, updatedCount: 0` |
+| `geography:import mef-2025-import.json` (apply) | PASS | `totalReceived: 1896, createdCount: 1896, updatedCount: 0` |
+| `geography:import mef-2025-import.json --dry-run` (idempotency check) | PASS | `totalReceived: 1896, createdCount: 0, updatedCount: 1896` |
+| Live API geography probe (`/provinces`, `/areas?type=khan`, `/areas`) | PASS | `25` top-level (`"01"`–`"25"`, `"12"`=`capital`), `14` khans, `1,896` total |
 
 ---
 
