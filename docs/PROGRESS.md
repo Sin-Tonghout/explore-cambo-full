@@ -103,3 +103,29 @@ Ask the user which track to prioritize next:
 - **Track B — UI Polish & Browser E2E:** Add Playwright + `axe-core` E2E tests, Admin Place/Translation editor form, and Planner regeneration diff preview.
 - **Track C — Mobile (Phase 11):** Confirm API stability and scaffold `apps/mobile` with Expo / React Native.
 - **Track D — Deployment Prep (Phase 13):** Set up production hosting, HTTPS/cookies, object storage, privacy policy/terms, and release checklist.
+
+
+## Session 2026-12-30
+
+### Changed
+- Added a layered photo hero to the homepage, with credits (`hero-photo-stack.tsx`, `apps/web/public/photos`).
+- Added six demo destinations as **draft** places with approximate, unverified map positions (`apps/api/prisma/load-demo-places.ts`, `set-demo-coordinates.ts`).
+- Fixed the MapLibre 6 worker: `apps/web/scripts/copy-map-worker.mjs` runs before `dev` and `build`.
+- Planner: noted that stop costs are not in the budget; improved day and transport wording.
+
+### Run locally with drafts visible
+    $env:PREVIEW_DRAFTS = '1'
+    pnpm dev:api
+    pnpm dev:web   # second terminal
+
+`PREVIEW_DRAFTS` is ignored when `NODE_ENV=production`. It does not make drafts appear in planner suggestions or reviews.
+
+### Notes
+- Tried by hand: registration, planner stop and expense, share link, explore list and map.
+- The demo loader reads its text from `C:/Users/USER/Documents/explore-cambo`.
+- Do not reset the `explore_cambo` database.
+
+### Open
+- Verify destination facts, positions and Khmer wording before publishing anything.
+- Add destination photos through the media rights workflow.
+- Run the database integration tests and Playwright tests again.
