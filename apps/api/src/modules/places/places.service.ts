@@ -25,7 +25,11 @@ import {
   serializePlaceSummary,
 } from './places.presenter.js';
 
-const PUBLIC_PLACE_STATUSES = ['verified', 'stale'] as const;
+// PREVIEW_DRAFTS=1 also shows drafts, for local development only
+const PUBLIC_PLACE_STATUSES: readonly ('verified' | 'stale' | 'draft')[] =
+  process.env.PREVIEW_DRAFTS === '1' && process.env.NODE_ENV !== 'production'
+    ? ['verified', 'stale', 'draft']
+    : ['verified', 'stale'];
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const placeSummaryInclude = {

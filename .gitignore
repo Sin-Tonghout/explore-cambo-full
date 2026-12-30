@@ -43,3 +43,5 @@ tmp/
 
 # Generated Prisma client
 apps/api/src/generated/
+
+apps/web/public/maplibre/

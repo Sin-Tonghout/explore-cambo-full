@@ -74,6 +74,7 @@ export function PlaceMap({
 
     async function init() {
       const maplibre = await import('maplibre-gl');
+      maplibre.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       if (cancelled || !containerRef.current) return;
 
       try {
