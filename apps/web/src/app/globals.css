@@ -99,3 +99,9 @@
   font-family: var(--font-khmer);
   line-height: 1.75;
 }
+
+/* Layered hero photos: tilted, and flat on hover or keyboard focus */
+.hero-stack { perspective: 900px; }
+.hero-layer { transform: rotateY(-14deg) rotateX(4deg); transition: transform 0.4s ease; }
+.hero-stack:hover .hero-layer,
+.hero-stack:focus-within .hero-layer { transform: none; }

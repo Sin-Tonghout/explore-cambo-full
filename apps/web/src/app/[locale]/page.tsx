@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, CalendarRange, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { AreaCard } from '@/components/discovery/area-card';
+import { HeroPhotoStack } from '@/components/discovery/hero-photo-stack';
 import { EmptyState, ErrorState } from '@/components/ui/state-panel';
 import { fetchProvinces } from '@/lib/api/client';
 import { getDictionary } from '@/lib/i18n';
@@ -19,7 +20,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <div>
       {/* Editorial Hero (solid brand surface, no decorative gradients) */}
       <section aria-labelledby="home-hero-heading" className="bg-primary text-ivory-50">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+        <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid lg:grid-cols-[3fr_2fr] lg:items-center lg:px-8 lg:py-24">
+          <HeroPhotoStack locale={locale} />
           <div className="max-w-3xl space-y-6">
             <p className="text-xs font-semibold uppercase tracking-widest text-accent">
               {dictionary.home.eyebrow}
