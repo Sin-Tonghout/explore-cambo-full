@@ -1162,6 +1162,8 @@ export function PlannerWorkspace({
                   </label>
                 </div>
 
+                <p className="text-xs text-muted">{dictionary.planner.budgetStopNote}</p>
+
                 {budget && budget.totalsByCurrency.length > 0 ? (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {budget.totalsByCurrency.map((row) => (

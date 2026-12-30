@@ -264,6 +264,7 @@ export interface Dictionary {
     activeBadge: string;
     budgetHeading: string;
     budgetTravelersLabel: string;
+    budgetStopNote: string;
     estimatedLabel: string;
     actualLabel: string;
     sharedLabel: string;

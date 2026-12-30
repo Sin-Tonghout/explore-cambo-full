@@ -294,6 +294,7 @@ export const kmDictionary: Dictionary = {
     activeBadge: 'សកម្ម',
     budgetHeading: 'ថវិកាធ្វើដំណើរ (USD និង KHR)',
     budgetTravelersLabel: 'ចំនួនអ្នកចែករំលែក',
+    budgetStopNote: '\u178F\u1798\u17D2\u179B\u17C3\u1793\u17C3\u1780\u1793\u17D2\u179B\u17C2\u1784\u1788\u1794\u17CB\u1798\u17B7\u1793\u178F\u17D2\u179A\u17BC\u179C\u1794\u17B6\u1793\u179A\u17B6\u1794\u17CB\u1794\u1789\u17D2\u1785\u17BC\u179B\u1791\u17C1\u17D4 \u179F\u17BC\u1798\u1794\u1793\u17D2\u1790\u17C2\u1798\u1787\u17B6\u1785\u17C6\u178E\u17B6\u1799 \u178A\u17BE\u1798\u17D2\u1794\u17B8\u179A\u17B6\u1794\u17CB\u179C\u17B6\u17D4',
     estimatedLabel: 'ប៉ាន់ស្មាន',
     actualLabel: 'ជាក់ស្ដែង',
     sharedLabel: 'រួមគ្នា',

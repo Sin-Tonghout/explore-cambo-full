@@ -311,6 +311,7 @@ export const enDictionary: Dictionary = {
     activeBadge: 'Active',
     budgetHeading: 'Trip budget (USD & KHR)',
     budgetTravelersLabel: 'Travelers for split',
+    budgetStopNote: 'Stop costs are not included. Add them as expenses to count them.',
     estimatedLabel: 'Estimated',
     actualLabel: 'Actual',
     sharedLabel: 'Shared',
